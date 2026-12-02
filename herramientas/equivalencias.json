@@ -1,0 +1,20 @@
+{
+  "$comentario": "Equivalencias para migrar Lista_Bloqueos → BQ_Casos/BQ_Documentos. Las claves se comparan en MAYÚSCULAS y sin tildes. Complete con los valores reales de las columnas de elección (el informe de migración lista los que falten).",
+  "dependencias": {
+    "CARGA": "CARGA", "GIT CARGA": "CARGA",
+    "IMPO": "IMPO", "IMPORTACIONES": "IMPO", "GIT IMPORTACIONES": "IMPO",
+    "ZONA FRANCA": "ZF", "ZF": "ZF", "GIT ZONA FRANCA": "ZF",
+    "REGISTRO Y CONTROL": "RYC", "GIT REGISTRO Y CONTROL": "RYC",
+    "DESPACHO DOPA": "DOPA", "DOPA": "DOPA",
+    "SCI DESPACHO DSA CARTAGENA": "SCI", "SCI": "SCI",
+    "ACCIONES DE CONTROL": "AC", "GIT ACCIONES DE CONTROL": "AC"
+  },
+  "estados": {
+    "BLOQUEADO": "Bloqueado", "BLOQUEO": "Bloqueado", "ACTIVO": "Bloqueado",
+    "DESBLOQUEADO": "Desbloqueado", "TERMINADO": "Desbloqueado", "LEVANTADO": "Desbloqueado",
+    "DESBLOQUEO TEMPORAL": "Desbloqueo temporal", "TEMPORAL": "Desbloqueo temporal"
+  },
+  "depositos": {
+    "$comentario": "Código antiguo (texto libre de CODIGO_DEPOSITO) → Código de BQ_Depositos. Si no está aquí y tampoco existe en el catálogo, queda SIN-CATALOGO."
+  }
+}

@@ -1,0 +1,7 @@
+﻿ID;DOCUMENTO_TRANSPORTE;CODIGO_DEPOSITO;DIVISION-GIT_BLOQUEO;FUNCIONARIO_BLOQUEO;ESTADO_BLOQUEO;FECHA_BLOQUEO;FECHA_DESBLOQUEO;FECHA_DESBLOQUEO_TEMP;IMPORTADOR;OBSERVACIONES;FMM
+1;MSCU1110001;SPRC;GIT Carga;Funcionario Uno <uno@ejemplo.test>;Bloqueado;2026-10-01;;;Importadora Uno SAS;Ficticio;
+2;MSCU-111-0001;SPRC;Zona Franca;Funcionario Dos <dos@ejemplo.test>;Bloqueado;2026-10-03;;;Importadora Uno SAS;;FMM-123
+3;HLCU2220002;CTCR;Importaciones;Funcionario Tres <tres@ejemplo.test>;Desbloqueado;2026-09-10;2026-09-20;;Textiles Ficticios;;
+4;HLCU2220003;PUERTO VIEJO;Grupo Desconocido;Funcionario Tres <tres@ejemplo.test>;;2026-09-12;;2026-12-30;;;
+5;;SPRC;GIT Carga;;Bloqueado;2026-09-12;;;;Fila sin BL;
+6;MSCU1110001;SPRC;GIT Carga;Funcionario Uno <uno@ejemplo.test>;Bloqueado;2026-10-05;;;;Duplicado;
