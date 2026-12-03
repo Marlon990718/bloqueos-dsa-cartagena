@@ -59,6 +59,7 @@
   window.Semilla = {
     cargar() {
       Datos.reiniciar();
+      Datos.marcarVersion(ESQUEMA.version);
       Object.entries(ESQUEMA.parametros).forEach(([k, v]) => Datos.crear("BQ_Parametros", { Title: k, Valor: String(v) }));
       DEPENDENCIAS.forEach(([Codigo, Title, Correo]) => Datos.crear("BQ_Dependencias", { Codigo, Title, Correo, Activo: true }));
       DEPOSITOS.forEach(([Codigo, Title, Tipo, Correos]) => Datos.crear("BQ_Depositos", { Codigo, Title, Tipo, Correos, Activo: true }));

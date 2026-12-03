@@ -23,7 +23,13 @@
     },
 
     iniciar() {
-      if (Datos.vacia()) Semilla.cargar();
+      // Datos de una versión anterior del modelo (roles o columnas que ya no existen) → se recargan los de ejemplo.
+      if (Datos.vacia() || Datos.versionGuardada() !== ESQUEMA.version) {
+        const habiaDatos = !Datos.vacia();
+        Semilla.cargar();
+        sessionStorage.removeItem("bqdsa_usuario");
+        if (habiaDatos) setTimeout(() => UI.toast("Se cargaron los datos de ejemplo de la nueva versión.", "info"), 300);
+      }
       const q = new URLSearchParams(location.search).get("usuario");
       const guardado = sessionStorage.getItem("bqdsa_usuario");
       const correo = q ? (q.includes("@") ? q : `${q}@ejemplo.test`) : guardado;

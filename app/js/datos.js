@@ -47,6 +47,10 @@
       guardar(lista);
     },
     vacia() { return !localStorage.getItem(CLAVE + "BQ_Usuarios"); },
+    /** Versión del modelo con la que se crearon los datos guardados en este navegador. Si no coincide con
+     *  ESQUEMA.version (p. ej. datos de la v2.0 con roles Jefe/Designado), los datos de ejemplo se recargan solos. */
+    versionGuardada() { return localStorage.getItem(CLAVE + "_version"); },
+    marcarVersion(v) { localStorage.setItem(CLAVE + "_version", v); },
     reiniciar() {
       Object.keys(localStorage).filter((k) => k.startsWith(CLAVE)).forEach((k) => localStorage.removeItem(k));
       Object.keys(cache).forEach((k) => delete cache[k]);
