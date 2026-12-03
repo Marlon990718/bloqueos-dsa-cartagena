@@ -5,11 +5,12 @@
 
   App.vista("correos", (cont, idSel) => {
     const s = Reglas.sesion;
-    const todos = Datos.filtrar("BQ_Correos", (c) => s.Rol === "Admin" || s.Rol === "Consulta" || `${c.Para}; ${c.CC}`.toLowerCase().includes(s.Correo.toLowerCase()))
+    const mios = [s.Correo, ...(Reglas.miDependencia() ? Reglas.correosDependencia(Reglas.miDependencia()) : [])].map((x) => x.toLowerCase());
+    const todos = Datos.filtrar("BQ_Correos", (c) => Reglas.puede("verTodo") || mios.some((m) => `${c.Para}; ${c.CC}`.toLowerCase().includes(m)))
       .sort((a, b) => b.Fecha.localeCompare(a.Fecha) || b.ID - a.ID);
     const sel = todos.find((c) => c.ID === Number(idSel)) || todos[0];
     cont.innerHTML = `
-      ${App.cabecera("Correos enviados", `Simulación del buzón <b>${esc(Reglas.param("BuzonBloqueos"))}</b>. ${s.Rol === "Admin" || s.Rol === "Consulta" ? "Ve todos los correos." : "Ve los correos en los que usted es destinatario o copia."}`)}
+      ${App.cabecera("Correos enviados", `Simulación del buzón <b>${esc(Reglas.param("BuzonBloqueos"))}</b>. ${Reglas.puede("verTodo") ? "Ve todos los correos." : "Ve los correos dirigidos a usted o a su dependencia (destinatario o copia)."}`)}
       ${todos.length ? `<div class="correo-layout">
         <ul class="bandeja tarjeta">${todos.map((c) => `<li><a href="#/correos/${c.ID}" class="${sel && c.ID === sel.ID ? "activo" : ""}">
           <span class="tipo tipo-${esc(c.Tipo).toLowerCase().replace(/\s/g, "")}">${esc(c.Tipo)}</span>

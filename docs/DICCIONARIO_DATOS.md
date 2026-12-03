@@ -8,17 +8,15 @@ Sitio: `https://<inquilino>.sharepoint.com/sites/<sitio>`. Todas las listas son 
 
 | Código | Nombre | Qué puede hacer |
 |---|---|---|
-| `Admin` | Administrador | Gestiona usuarios, catálogos y parámetros. Puede registrar, aprobar, desbloquear y hacer cargas masivas en cualquier dependencia. |
-| `Jefe` | Jefe de grupo / división | Registra bloqueos de su dependencia (se notifican de inmediato), aprueba los de sus funcionarios designados, desbloquea y hace cargas masivas. |
-| `Designado` | Funcionario designado | Registra bloqueos de su dependencia, pero quedan «Pendiente de aprobación» hasta que el jefe los aprueba; solo entonces se envía el correo. |
-| `Consulta` | Funcionario de consulta | Solo consulta y valida: bloqueos, trazabilidad y detalle. No registra ni modifica. |
+| `Admin` | Administrador | Gestiona usuarios, catálogos y parámetros. Ve todos los bloqueos y puede actuar sobre cualquiera. |
+| `Dependencia` | Dependencia (grupo / división) | Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU dependencia, sin aprobaciones. Ve solo los de su dependencia y los de otras cuando comparten un mismo documento. |
+| `Consulta` | Consulta | Solo consulta y valida: ve todos los bloqueos, la trazabilidad y el detalle. No registra ni modifica. |
 
 ## Catálogos (opciones de elección)
 
-- **EstadoCaso**: Pendiente aprobación · Rechazado · Activo · Cerrado
-- **EstadoDocumento**: Pendiente aprobación · Bloqueado · Desbloqueo temporal · Desbloqueado · Rechazado
-- **Modo**: Notificar · Solo registro
-- **EstadoNotificacion**: No aplica · Pendiente · Enviada · Error
+- **EstadoCaso**: Vigente · Cerrado
+- **EstadoDocumento**: Bloqueado · Desbloqueo temporal · Desbloqueado · Trasladado · Movilización autorizada
+- **OrigenCaso**: Registro · Carga masiva · Traslado de competencia · Movilización · Migración
 - **TipoDeposito**: Puerto · Depósito · Zona franca · Otro
 
 ## Parámetros iniciales (`BQ_Parametros`)
@@ -26,89 +24,89 @@ Sitio: `https://<inquilino>.sharepoint.com/sites/<sitio>`. Todas las listas son 
 | Clave | Valor inicial |
 |---|---|
 | `BuzonBloqueos` | `bloqueos.cartagena@ejemplo.test` |
-| `PrefijoRadicado` | `BQ` |
-| `DesfaseRadicado` | `0` |
+| `PrefijoRadicado` | `DSA` |
+| `DigitosConsecutivo` | `6` |
 | `MaxFilasCargaMasiva` | `200` |
 | `DiasAlertaDesbloqueoTemporal` | `2` |
 
 ## `BQ_Casos` — Casos de bloqueo
 
-Encabezado de cada bloqueo (un registro = un oficio/correo a un puerto o depósito). Sus documentos de transporte están en BQ_Documentos.
+Encabezado de cada bloqueo (un registro = una comunicación a un puerto, depósito o zona franca). Sus documentos están en BQ_Documentos.
 
 Adjuntos habilitados.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
-| `Title` | Radicado | Text |  | sí | BQ-AAAA-NNNNN. Se asigna con el ID del elemento + desfase (sin contador, sin choques entre usuarios). |
+| `Title` | Radicado | Text |  | sí | DSA + año + consecutivo de 6 dígitos (DSA2026000001). Consecutivo = ID − primer ID del año + 1: lo asigna SharePoint, sin contador que dos usuarios puedan leer a la vez. |
+| `Anio` | Año del radicado | Number | sí | sí | Año de registro. 0 en los casos migrados (no consumen consecutivo). |
+| `Consecutivo` | Consecutivo del año | Number |  |  |  |
 | `DependenciaCodigo` | Dependencia (código) | Text | sí | sí |  |
 | `DependenciaNombre` | Dependencia | Text | sí |  |  |
-| `DepositoCodigo` | Puerto / depósito (código) | Text | sí | sí |  |
-| `DepositoNombre` | Puerto / depósito | Text | sí |  |  |
-| `CorreoDestino` | Correo del puerto / depósito | Note |  |  | Copia del correo del catálogo en el momento del registro (si el catálogo cambia, el histórico no). |
-| `Modo` | Modo | Choice (Modo) | sí |  |  |
+| `DepositoCodigo` | Puerto / depósito / zona franca (código) | Text | sí | sí |  |
+| `DepositoNombre` | Puerto / depósito / zona franca | Text | sí |  |  |
+| `DepositoTipo` | Tipo de lugar | Text |  |  | Copia del catálogo (Zona franca exige FMM). |
+| `CorreoDestino` | Correo al que se notificó | Note |  |  | Vacío = «Solo registro» (la comunicación se hizo por fuera de la app: ver oficio o adjunto). |
 | `OficioRemision` | Oficio de remisión | Text |  |  | Obligatorio en «Solo registro» si no se adjunta el correo enviado. |
-| `Estado` | Estado del caso | Choice (EstadoCaso) | sí | sí |  |
-| `EstadoNotificacion` | Notificación | Choice (EstadoNotificacion) |  |  |  |
-| `FechaNotificacion` | Fecha de notificación | DateTime |  |  |  |
+| `Estado` | Estado del caso | Choice (EstadoCaso) | sí | sí | Vigente mientras algún documento esté bloqueado o en desbloqueo temporal. |
+| `Origen` | Origen | Choice (OrigenCaso) | sí |  |  |
+| `CasoOrigenId` | ID del caso de origen | Number |  |  | Traslado de competencia o movilización: caso del que viene. |
+| `CasoOrigenRadicado` | Radicado de origen | Text |  |  |  |
 | `FechaRegistro` | Fecha de registro | DateTime | sí | sí | Automática (Now()). No editable. |
 | `RegistradoPorCorreo` | Registrado por (correo) | Text | sí | sí |  |
 | `RegistradoPorNombre` | Registrado por | Text |  |  |  |
-| `AprobadorCorreo` | Aprobado / rechazado por | Text |  |  |  |
-| `FechaAprobacion` | Fecha de aprobación | DateTime |  |  |  |
-| `MotivoRechazo` | Motivo de rechazo | Note |  |  |  |
-| `Observaciones` | Observaciones | Note |  |  |  |
+| `Observaciones` | Observaciones | Note |  |  | Opcional. |
 | `CantidadDocumentos` | N.º de documentos | Number |  |  |  |
-| `ResumenDocumentos` | Documentos (resumen) | Note |  |  | BL separados por «; » para mostrar en listas y en el correo. |
+| `ResumenDocumentos` | Documentos (resumen) | Note |  |  | BL o FMM separados por «; » para mostrar en listas. |
 | `LoteId` | Lote de carga masiva | Text |  | sí |  |
-| `Migrado` | Migrado de Lista_Bloqueos | Boolean |  |  |  |
 
 ## `BQ_Documentos` — Documentos bloqueados
 
-Un documento de transporte (BL) por fila, con su importador y NIT. Es la tabla de TRAZABILIDAD: un mismo BL puede aparecer en varios casos de distintas dependencias.
+Un documento por fila (BL y/o FMM), con importador y NIT opcionales. Es la tabla de TRAZABILIDAD: un mismo documento puede aparecer en casos de varias dependencias.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
-| `Title` | Documento de transporte (BL) | Text | sí |  | Tal como se digitó. |
-| `BLNorm` | BL normalizado | Text | sí | sí | Mayúsculas, sin espacios, guiones, puntos ni barras. Toda búsqueda y cruce se hace por aquí (StartsWith / = son delegables). |
+| `Title` | BL / documento de transporte | Text |  | sí | EXACTAMENTE como se digitó (con guiones o espacios). Obligatorio salvo en zona franca, donde manda el FMM. |
+| `FMM` | FMM (formulario de movimiento de mercancías) | Text |  | sí | Obligatorio cuando el lugar es una zona franca. Tal como se digitó. |
 | `CasoId` | ID del caso | Number | sí | sí |  |
 | `Radicado` | Radicado | Text |  | sí |  |
-| `Importador` | Importador | Text |  |  |  |
-| `ImportadorNorm` | Importador normalizado | Text |  | sí |  |
-| `NIT` | NIT | Text |  | sí | Solo dígitos, sin dígito de verificación. |
+| `Importador` | Razón social del importador | Text |  | sí | Opcional. |
+| `NIT` | NIT | Text |  | sí | Opcional. Solo dígitos, sin dígito de verificación. |
 | `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Copiado del caso para filtrar sin consultas cruzadas. |
 | `DependenciaNombre` | Dependencia | Text |  |  |  |
-| `DepositoCodigo` | Puerto / depósito (código) | Text |  | sí |  |
-| `DepositoNombre` | Puerto / depósito | Text |  |  |  |
+| `DepositoCodigo` | Lugar (código) | Text |  | sí |  |
+| `DepositoNombre` | Lugar | Text |  |  |  |
 | `Estado` | Estado | Choice (EstadoDocumento) | sí | sí |  |
 | `FechaBloqueo` | Fecha de bloqueo | DateTime |  | sí |  |
-| `FechaDesbloqueo` | Fecha de desbloqueo | DateTime |  |  |  |
+| `FechaDesbloqueo` | Fecha de desbloqueo / cierre | DateTime |  |  |  |
 | `DesbloqueoTemporalHasta` | Desbloqueo temporal hasta | DateTime |  |  |  |
-| `MotivoDesbloqueo` | Motivo / soporte del desbloqueo | Note |  |  |  |
-| `DesbloqueadoPorCorreo` | Desbloqueado por | Text |  |  |  |
-| `FMM` | FMM | Text |  |  | Se conserva de la lista original (formulario de movimiento de mercancías, zona franca). |
-| `Observacion` | Observación del documento | Note |  |  | Opcional, por BL (viene de la carga masiva). |
+| `MotivoDesbloqueo` | Motivo / soporte del cierre | Note |  |  |  |
+| `DesbloqueadoPorCorreo` | Cerrado por | Text |  |  |  |
+| `EsperaOtrasDependencias` | Desbloqueo en espera de otras dependencias | Boolean |  | sí | Sí = esta dependencia ya desbloqueó, pero otra lo sigue bloqueando en el mismo lugar: aún no se avisa al depósito. |
+| `CasoDestinoId` | ID del caso destino | Number |  |  | Traslado de competencia o movilización: caso nuevo que continúa el bloqueo. |
+| `CasoDestinoRadicado` | Radicado destino | Text |  |  |  |
+| `Observacion` | Observación del documento | Note |  |  | Opcional (viene de la carga masiva). |
 
-## `BQ_Depositos` — Puertos y depósitos
+## `BQ_Depositos` — Puertos, depósitos y zonas francas
 
-Catálogo. Al elegir el puerto/depósito la app conoce internamente el correo al que se notifica.
+Catálogo. Al elegir el lugar la app conoce internamente el correo al que se notifica.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
 | `Title` | Nombre | Text | sí |  |  |
 | `Codigo` | Código | Text | sí | sí (único) |  |
 | `Tipo` | Tipo | Choice (TipoDeposito) |  |  |  |
-| `Correos` | Correos de notificación | Note | sí |  | Uno o varios, separados por «;». |
+| `Correos` | Correos de notificación | Note |  |  | Uno o varios, separados por «;». Sin correo solo admite «Solo registro». |
 | `Activo` | Activo | Boolean |  | sí |  |
 
 ## `BQ_Dependencias` — Dependencias
 
-Catálogo de dependencias que pueden ordenar bloqueos.
+Catálogo de dependencias que pueden ordenar bloqueos. Su correo recibe las notificaciones de coordinación entre dependencias.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
 | `Title` | Nombre | Text | sí |  |  |
 | `Codigo` | Código | Text | sí | sí (único) |  |
-| `Correo` | Correo de la dependencia | Text |  |  |  |
+| `Correo` | Correo de la dependencia | Text | sí |  | Buzón del grupo o del jefe. Recibe copia de sus bloqueos y los avisos de coordinación. |
 | `Activo` | Activo | Boolean |  | sí |  |
 
 ## `BQ_Usuarios` — Usuarios y roles
@@ -120,26 +118,25 @@ Quién puede hacer qué. Si un correo no está aquí (o está inactivo), la app 
 | `Title` | Nombre | Text | sí |  |  |
 | `Correo` | Correo | Text | sí | sí (único) |  |
 | `Rol` | Rol | Choice (roles) | sí |  |  |
-| `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Vacío para Admin y Consulta (ven todo). |
+| `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Obligatoria para el rol Dependencia. Vacía para Admin y Consulta (ven todo). |
 | `Activo` | Activo | Boolean |  | sí |  |
 
 ## `BQ_Historial` — Historial (auditoría)
 
-Solo se agrega, nunca se edita: registro, aprobación, rechazo, notificación, desbloqueo, cambios de catálogo.
+Solo se agrega, nunca se edita: registro, notificaciones, coordinación, desbloqueo, traslado, movilización, cambios de catálogo.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
 | `Title` | Acción | Text | sí |  |  |
 | `CasoId` | ID del caso | Number |  | sí |  |
 | `Radicado` | Radicado | Text |  |  |  |
-| `BLNorm` | BL normalizado | Text |  | sí |  |
 | `UsuarioCorreo` | Usuario | Text |  | sí |  |
 | `Fecha` | Fecha | DateTime |  | sí |  |
 | `Detalle` | Detalle | Note |  |  |  |
 
 ## `BQ_Parametros` — Parámetros
 
-Clave / valor (buzón, prefijo y desfase del radicado, límites).
+Clave / valor (buzón, prefijo y dígitos del radicado, límites).
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
@@ -150,7 +147,7 @@ Clave / valor (buzón, prefijo y desfase del radicado, límites).
 
 | Columna actual | Destino en v2 |
 |---|---|
-| BL (DOCUMENTO_TRANSPORTE) | BQ_Documentos.Title + BLNorm |
+| BL (DOCUMENTO_TRANSPORTE) | BQ_Documentos.Title, tal cual (sin normalizar) |
 | CodDeposito (CODIGO_DEPOSITO) | BQ_Casos.DepositoCodigo (se cruza con BQ_Depositos; si no existe queda «SIN-CATALOGO») |
 | GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección) | BQ_Casos.DependenciaCodigo / DependenciaNombre (tabla de equivalencias en herramientas/equivalencias.json) |
 | UsuarioBloqueo (FUNCIONARIO_BLOQUEO, persona) | BQ_Casos.RegistradoPorCorreo / RegistradoPorNombre |
@@ -161,14 +158,15 @@ Clave / valor (buzón, prefijo y desfase del radicado, límites).
 | IMPORTADOR | BQ_Documentos.Importador |
 | Observaci_x00f3_n (OBSERVACIONES) | BQ_Casos.Observaciones |
 | col_eleccion (FMM) | BQ_Documentos.FMM |
-| Datos adjuntos | Adjuntos de BQ_Casos (copiar con el script de migración, paso manual/PnP) |
-| ID | BQ_Casos.Observaciones agrega «Migrado de Lista_Bloqueos ID n» |
+| Datos adjuntos | Adjuntos de BQ_Casos (importar_migracion.ps1 -CopiarAdjuntos) |
+| ID | BQ_Casos.Title = «MIG-<ID original>», Origen = Migración, Anio = 0 (no consume consecutivo DSA) |
 
 ## Por qué así (límites de Power Apps)
 
-- **Un BL por fila** en `BQ_Documentos`: permite varios BL e importadores por caso y que la trazabilidad sea un simple `Filter(BQ_Documentos, BLNorm = x)` (delegable).
-- **Columnas de texto indexadas** para todo lo que se filtra (códigos, correos, BLNorm): `=` y `StartsWith` son delegables en SharePoint; `in`, `Search` y `GroupBy` no (la app actual usa `GroupBy` y por eso deja de mostrar BL pasadas las 500/2000 filas).
+- **Un documento por fila** en `BQ_Documentos`: permite varios BL/FMM e importadores por caso y que la trazabilidad sea un simple `Filter(BQ_Documentos, Title = bl || FMM = fmm)` (delegable).
+- **BL y FMM sin normalizar**: se guardan exactamente como se digitaron (guiones, espacios intermedios o finales), porque así los conoce el puerto. El cruce entre dependencias es por igualdad exacta (SharePoint no distingue mayúsculas).
+- **Columnas de texto indexadas** para todo lo que se filtra (códigos, correos, BL, FMM, NIT): `=` y `StartsWith` son delegables en SharePoint; `in`, `Search` y `GroupBy` no (la app actual usa `GroupBy` y por eso deja de mostrar BL pasadas las 500/2000 filas).
 - **Datos copiados (denormalizados)** del caso al documento (dependencia, depósito): evita búsquedas cruzadas entre listas, que no son delegables.
 - **Sin columnas Persona ni Búsqueda (lookup)**: se guarda el correo como texto; filtrar por correo es delegable y no depende del conector de Office 365.
-- **Radicado por ID + desfase**: el ID lo asigna SharePoint, no hay contador que dos usuarios puedan leer al mismo tiempo.
+- **Radicado DSA + año + consecutivo** (`DSA2026000001`): consecutivo = ID − primer ID del año + 1. El ID lo asigna SharePoint, así que dos usuarios registrando a la vez nunca obtienen el mismo número; cada 1 de enero vuelve a empezar solo. Los casos no se borran (se cierran), para que no queden huecos.
 - **Índices**: SharePoint permite hasta 20 por lista; se crean antes de superar 5.000 elementos (después no se pueden crear).

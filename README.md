@@ -1,34 +1,35 @@
-# Bloqueos DSA Cartagena v2 — rediseño
+# Bloqueos DSA Cartagena v2.1 — rediseño
 
-Réplica funcional en HTML/CSS/JavaScript del rediseño de la app de bloqueos de la DSA Cartagena, más todo lo necesario para
-construirla en **Power Apps + SharePoint + Power Automate** (solo conectores estándar) y migrar los datos de la app actual.
+Réplica funcional en HTML/CSS/JavaScript del rediseño de la app de bloqueos de la DSA Cartagena (una **imitación de Power Apps**),
+más todo lo necesario para construirla en **Power Apps + SharePoint + Power Automate** (solo conectores estándar) y migrar los datos de la app actual.
 
-Qué cambia frente a la app actual (detalle en `docs/ANALISIS_APP_ACTUAL.md`):
-- Un bloqueo (caso) admite **varios BL e importadores con su NIT**; «Pegar varios» desde Excel.
-- Al elegir el **puerto/depósito** la app conoce su correo y **notifica automáticamente** desde el buzón único de bloqueos, con copia a quien bloquea.
-- Botón **Registrar y notificar / Solo registro** (este último exige oficio de remisión o el correo enviado adjunto). Fecha y radicado automáticos.
-- **Roles**: Admin, Jefe de grupo/división, Funcionario designado (requiere aprobación del jefe) y Consulta.
-- **Trazabilidad**: un mismo BL (aunque se escriba con guiones o espacios) se cruza entre todas las dependencias; aviso en vivo al digitarlo.
-- **Carga masiva** (jefes y admin): plantilla Excel → pegar → validar fila por fila → un caso y **un correo por depósito**.
-- Desbloqueo total / temporal con motivo, alertas de temporales vencidos, historial de auditoría y diseño responsivo.
+Qué hace:
+- Un caso admite **varios documentos**: BL (principal), **FMM** (obligatorio en zona franca) y, opcionales, razón social y NIT. «Pegar varios» desde Excel.
+- El BL se guarda **tal como se escribe** (guiones, espacios). Radicado consecutivo **`DSA2026000001`**, que reinicia cada año.
+- Al elegir el **puerto/depósito/zona franca** la app conoce su correo y **notifica** desde el buzón único; o **Solo registro** con oficio/adjunto.
+- **Roles**: Dependencia (uno por división/GIT, sin aprobaciones), Consulta y Admin. Cada dependencia ve **solo sus bloqueos**.
+- **Coordinación entre dependencias**: aviso al bloquear un documento que otra ya tiene; el depósito solo recibe el desbloqueo cuando **todas** lo desbloquean.
+- **Traslado de competencia** entre dependencias y **movilización** a un destino específico con bloqueo al arribo.
+- **Carga masiva**: plantilla Excel → pegar → validar → un caso y un correo por lugar. Historial de auditoría y diseño responsivo.
+
+Cambios de la v2.1 frente a la primera versión: `docs/AJUSTES_v2.1.md`.
 
 ## Abrir el prototipo
 
-Doble clic en `app/index.html` (Edge o Chrome). Sin servidor, sin internet, sin Node. Datos ficticios guardados en el navegador.
-En la pantalla de ingreso elija un usuario de cada rol para ver las diferencias. También: `app/index.html?usuario=jefe.carga`.
+Doble clic en `app/index.html` (Edge o Chrome). Sin servidor ni internet. Datos ficticios guardados en el navegador.
+También: `app/index.html?usuario=carlos.carga`. Guía para quien prueba: `docs/COMO_PROBAR.md`.
 
 ## Estructura
 
 | Carpeta / archivo | Contenido |
 |---|---|
-| `modelo/esquema.json` | **Fuente única** del modelo de datos (7 listas, columnas, índices, roles, catálogos, parámetros, mapeo desde la lista actual). |
-| `herramientas/generar_artefactos.py` | Genera desde el esquema: `app/js/esquema.js`, `powerapps/crear_listas_pnp.ps1`, `docs/DICCIONARIO_DATOS.md` y la plantilla de carga masiva (.csv y .xlsx). |
-| `app/` | Prototipo: `js/reglas.js` (reglas de negocio + simulación de los flujos), `js/datos.js` (listas simuladas), `js/vistas/` (pantallas). |
-| `powerapps/` | `01_App.fx`, `02_Pantallas.fx` (Power Fx para pegar), `03_Flujos.md` (5 flujos), scripts PnP de listas y migración, plantilla Excel. |
+| `modelo/esquema.json` | **Fuente única** del modelo de datos (listas, columnas, índices, roles, catálogos, parámetros, mapeo). |
+| `herramientas/generar_artefactos.py` | Genera desde el esquema: `app/js/esquema.js`, `powerapps/crear_listas_pnp.ps1`, `docs/DICCIONARIO_DATOS.md` y la plantilla de carga masiva. |
+| `app/` | Prototipo: `js/reglas.js` (reglas + simulación de los flujos), `js/datos.js` (listas simuladas), `js/vistas/` (pantallas). |
+| `powerapps/` | `01_App.fx`, `02_Pantallas.fx` (Power Fx), `03_Flujos.md` (5 flujos), scripts PnP de listas y migración, plantilla Excel. |
 | `herramientas/migrar_datos.py` + `equivalencias.json` | Convierte la exportación de `Lista_Bloqueos` en CSV para las listas nuevas, con informe. |
-| `docs/` | Guía de migración, diccionario de datos, análisis de la app actual, **pendientes por decidir** y capturas. |
-| `tests/probar.py` | 67 pruebas con Playwright + Edge (reglas, roles y flujos completos por la interfaz) que además generan `docs/capturas/`. |
-| `referencia_original/` | Fórmulas de la app actual (solo consulta). La exportación original en `../Microsoft.PowerApps` no se modifica. |
+| `docs/` | Guía de migración, ajustes v2.1, diccionario, análisis de la app actual, decisiones pendientes y capturas. |
+| `tests/probar.py` | 75 pruebas con Playwright + Edge que además generan `docs/capturas/`. |
 
 ## Comandos
 
@@ -44,4 +45,4 @@ python -X utf8 herramientas/migrar_datos.py tests/ejemplo_lista_bloqueos.csv sal
 
 ## Pendientes por decidir
 
-Ver `docs/PENDIENTES.md`. El principal: **¿un bloqueo puede ir a varios puertos/depósitos a la vez?** (P1). Hoy: un caso por depósito.
+Ver `docs/PENDIENTES.md`. El principal: **¿un bloqueo puede ir a varios lugares a la vez?** (P1). Hoy: un caso por lugar.

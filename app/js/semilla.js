@@ -1,5 +1,5 @@
 /* Datos FICTICIOS para el prototipo. Los correos usan el dominio reservado ejemplo.test.
- * Los casos se crean pasando por las mismas reglas de negocio que usa la app (y por eso también generan sus correos). */
+ * Todo se crea pasando por las mismas reglas de negocio que usa la app (y por eso también genera sus correos e historial). */
 (function () {
   const DEPENDENCIAS = [
     ["CARGA", "GIT Carga", "carga@ejemplo.test"],
@@ -22,30 +22,39 @@
   ];
   const USUARIOS = [
     ["Ana Admin", "admin@ejemplo.test", "Admin", ""],
-    ["Carlos Jefe Carga", "jefe.carga@ejemplo.test", "Jefe", "CARGA"],
-    ["Diana Designada Carga", "designado.carga@ejemplo.test", "Designado", "CARGA"],
-    ["Zoe Jefe Zona Franca", "jefe.zf@ejemplo.test", "Jefe", "ZF"],
-    ["Iván Jefe Importaciones", "jefe.impo@ejemplo.test", "Jefe", "IMPO"],
-    ["Rita Designada RyC", "designado.ryc@ejemplo.test", "Designado", "RYC"],
-    ["Raúl Jefe RyC", "jefe.ryc@ejemplo.test", "Jefe", "RYC"],
-    ["Sara Jefe SCI", "jefe.sci@ejemplo.test", "Jefe", "SCI"],
+    ["Carlos (Carga)", "carlos.carga@ejemplo.test", "Dependencia", "CARGA"],
+    ["Diana (Carga)", "diana.carga@ejemplo.test", "Dependencia", "CARGA"],
+    ["Zoe (Zona Franca)", "zoe.zf@ejemplo.test", "Dependencia", "ZF"],
+    ["Iván (Importaciones)", "ivan.impo@ejemplo.test", "Dependencia", "IMPO"],
+    ["Raúl (Registro y Control)", "raul.ryc@ejemplo.test", "Dependencia", "RYC"],
+    ["Sara (SCI Despacho)", "sara.sci@ejemplo.test", "Dependencia", "SCI"],
+    ["Andrés (Acciones de Control)", "andres.ac@ejemplo.test", "Dependencia", "AC"],
     ["Óscar Consulta", "consulta@ejemplo.test", "Consulta", ""],
   ];
 
   function diasAtras(n, h = 9) { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, 15, 0, 0); return d.toISOString(); }
-  const fecha = (n) => Reglas.hoy(n);
-
-  /** Mueve las fechas de un caso recién creado al pasado, para que el prototipo se vea con historia. */
-  function envejecer(caso, dias) {
-    const f = diasAtras(dias, 8 + (caso.ID % 8));
-    Datos.actualizar("BQ_Casos", caso.ID, { FechaRegistro: f, FechaNotificacion: caso.FechaNotificacion ? f : "", FechaAprobacion: caso.FechaAprobacion ? f : "" });
-    Datos.filtrar("BQ_Documentos", (d) => d.CasoId === caso.ID).forEach((d) => Datos.actualizar("BQ_Documentos", d.ID, { FechaBloqueo: d.FechaBloqueo ? f : "" }));
-    Datos.filtrar("BQ_Historial", (h) => h.CasoId === caso.ID).forEach((h) => Datos.actualizar("BQ_Historial", h.ID, { Fecha: f }));
-    Datos.filtrar("BQ_Correos", (c) => c.CasoId === caso.ID).forEach((c) => Datos.actualizar("BQ_Correos", c.ID, { Fecha: f }));
-  }
 
   function como(correo, fn) { const ant = Reglas.sesion; Reglas.iniciarSesion(correo); try { return fn(); } finally { Reglas.sesion = ant; } }
-  const doc = (BL, Importador = "", NIT = "") => ({ BL, Importador, NIT });
+
+  /** Ejecuta una acción como un usuario y la «fecha» hace n días: todo lo que la acción escribió con la hora actual
+   *  (casos, documentos, historial, correos) pasa a esa fecha, para que el prototipo se vea con historia. */
+  function hecho(dias, correo, fn) {
+    const inicio = new Date(Date.now() - 1000).toISOString();
+    const r = como(correo, fn);
+    const f = diasAtras(dias, 8 + (dias % 8));
+    const mover = (lista, campos) => Datos.filtrar(lista, () => true).forEach((x) => {
+      const c = {};
+      campos.forEach((k) => { if (x[k] && x[k] >= inicio) c[k] = f; });
+      if (Object.keys(c).length) Datos.actualizar(lista, x.ID, c);
+    });
+    mover("BQ_Casos", ["FechaRegistro"]);
+    mover("BQ_Documentos", ["FechaBloqueo", "FechaDesbloqueo"]);
+    mover("BQ_Historial", ["Fecha"]);
+    mover("BQ_Correos", ["Fecha"]);
+    return r;
+  }
+  const doc = (BL, Importador = "", NIT = "", FMM = "") => ({ BL, FMM, Importador, NIT });
+  const docsDe = (caso) => Reglas.docsCaso(caso.ID).map((d) => d.ID);
 
   window.Semilla = {
     cargar() {
@@ -55,38 +64,43 @@
       DEPOSITOS.forEach(([Codigo, Title, Tipo, Correos]) => Datos.crear("BQ_Depositos", { Codigo, Title, Tipo, Correos, Activo: true }));
       USUARIOS.forEach(([Title, Correo, Rol, DependenciaCodigo]) => Datos.crear("BQ_Usuarios", { Title, Correo, Rol, DependenciaCodigo, Activo: true }));
 
-      const reg = (correo, dias, datos) => { const c = como(correo, () => Reglas.registrarCaso(datos)); envejecer(Datos.porId("BQ_Casos", c.ID), dias); return c; };
+      const reg = (dias, correo, datos) => hecho(dias, correo, () => Reglas.registrarCaso(Object.assign({ Notificar: true }, datos)));
+      const CARLOS = "carlos.carga@ejemplo.test", ZOE = "zoe.zf@ejemplo.test", IVAN = "ivan.impo@ejemplo.test";
 
-      // El mismo BL bloqueado por tres dependencias distintas → ejemplo de trazabilidad
-      const c1 = reg("jefe.carga@ejemplo.test", 21, { DependenciaCodigo: "CARGA", DepositoCodigo: "SPRC", Modo: "Notificar",
-        Observaciones: "Inconsistencia en manifiesto de carga.", Documentos: [doc("MSCU7845120", "Importadora Andina SAS", "900456123"), doc("MSCU7845121", "Importadora Andina SAS", "900456123")] });
-      reg("jefe.zf@ejemplo.test", 15, { DependenciaCodigo: "ZF", DepositoCodigo: "SPRC", Modo: "Notificar",
-        Observaciones: "Verificación de FMM.", Documentos: [doc("MSCU-784-5120", "Importadora Andina SAS", "900.456.123-4")] });
-      reg("jefe.sci@ejemplo.test", 9, { DependenciaCodigo: "SCI", DepositoCodigo: "SPRC", Modo: "Solo registro", OficioRemision: "1-48-201-0456",
-        Observaciones: "Correo enviado desde el buzón de SCI antes de la app.", Documentos: [doc("MSCU7845120")] });
+      // Desbloqueo total (caso cerrado)
+      const c6 = reg(30, CARLOS, { DependenciaCodigo: "CARGA", DepositoCodigo: "MAMO", Documentos: [doc("MAEU5512340", "Agroinsumos Costa SAS", "900111222")] });
+      hecho(25, CARLOS, () => Reglas.desbloquear(docsDe(c6), { tipo: "total", motivo: "Se aclaró la inconsistencia del manifiesto (oficio 1-48-201-0399)." }));
+      // El mismo BL bloqueado por tres dependencias en el mismo puerto → coordinación
+      reg(21, CARLOS, { DependenciaCodigo: "CARGA", DepositoCodigo: "SPRC", Observaciones: "Inconsistencia en manifiesto de carga.",
+        Documentos: [doc("MSCU7845120", "Importadora Andina SAS", "900456123"), doc("MSCU7845121", "Importadora Andina SAS", "900456123")] });
+      // Para traslado de competencia (Carga → Acciones de Control)
+      const c9 = reg(18, CARLOS, { DependenciaCodigo: "CARGA", DepositoCodigo: "CTCR", Documentos: [doc("TGHU1112223", "Repuestos del Norte SAS", "901222333")] });
+      const c2 = reg(15, ZOE, { DependenciaCodigo: "ZF", DepositoCodigo: "SPRC", Observaciones: "Mercancía con destino a zona franca: verificar FMM.", Documentos: [doc("MSCU7845120")] });
+      // Para movilización autorizada (puerto → zona franca)
+      const c10 = reg(14, CARLOS, { DependenciaCodigo: "CARGA", DepositoCodigo: "SPRC", Documentos: [doc("HLXU8765432", "Química Industrial SAS", "900888777")] });
       // Varios BL / varios importadores en un mismo caso
-      reg("jefe.impo@ejemplo.test", 12, { DependenciaCodigo: "IMPO", DepositoCodigo: "CTCR", Modo: "Notificar",
+      reg(12, IVAN, { DependenciaCodigo: "IMPO", DepositoCodigo: "CTCR",
         Documentos: [doc("HLCUBO1234567", "Comercializadora del Caribe Ltda", "800987654"), doc("HLCUBO1234568", "Textiles Bolívar SAS", "901234567"), doc("HLCUBO1234569", "Textiles Bolívar SAS", "901234567")] });
-      reg("jefe.ryc@ejemplo.test", 7, { DependenciaCodigo: "RYC", DepositoCodigo: "D1045", Modo: "Notificar",
-        Observaciones: "Control posterior.", Documentos: [doc("COSU6200345", "Ferretería La Heroica SAS", "890123456")] });
-      // Desbloqueo total (caso cerrado) y temporal vencido
-      const c6 = reg("jefe.carga@ejemplo.test", 30, { DependenciaCodigo: "CARGA", DepositoCodigo: "MAMO", Modo: "Notificar", Documentos: [doc("MAEU5512340", "Agroinsumos Costa SAS", "900111222")] });
-      como("jefe.carga@ejemplo.test", () => Reglas.desbloquear(Datos.filtrar("BQ_Documentos", (d) => d.CasoId === c6.ID).map((d) => d.ID), { tipo: "total", motivo: "Se aclaró la inconsistencia del manifiesto (oficio 1-48-201-0399)." }));
-      const c7 = reg("jefe.zf@ejemplo.test", 10, { DependenciaCodigo: "ZF", DepositoCodigo: "ZFLC", Modo: "Notificar", Documentos: [doc("ONEYCTG887766", "Logística Bahía SAS", "901555444")] });
-      const d7 = Datos.lookup("BQ_Documentos", (d) => d.CasoId === c7.ID);
-      como("jefe.zf@ejemplo.test", () => Reglas.desbloquear([d7.ID], { tipo: "temporal", hasta: fecha(0), motivo: "Permitir inspección física en zona." }));
-      Datos.actualizar("BQ_Documentos", d7.ID, { DesbloqueoTemporalHasta: fecha(-1) });
-      // Designado: uno pendiente y uno rechazado
-      reg("designado.carga@ejemplo.test", 1, { DependenciaCodigo: "CARGA", DepositoCodigo: "PBAH", Modo: "Notificar",
-        Observaciones: "Alerta del perfilamiento de riesgo.", Documentos: [doc("CMDU9988776", "Distribuidora Turbaco SAS", "900777888"), doc("CMDU9988777", "Distribuidora Turbaco SAS", "900777888")] });
-      const c9 = reg("designado.ryc@ejemplo.test", 4, { DependenciaCodigo: "RYC", DepositoCodigo: "D2210", Modo: "Notificar", Documentos: [doc("EGLV1122334")] });
-      como("jefe.ryc@ejemplo.test", () => Reglas.rechazar(c9.ID, "El BL corresponde a un tránsito ya autorizado; no procede el bloqueo."));
+      // Zona franca: el documento es el FMM (sin BL)
+      const c7 = reg(10, ZOE, { DependenciaCodigo: "ZF", DepositoCodigo: "ZFLC", Documentos: [doc("", "Logística Bahía SAS", "901555444", "2026-004512")] });
+      reg(9, "sara.sci@ejemplo.test", { DependenciaCodigo: "SCI", DepositoCodigo: "SPRC", Notificar: false, OficioRemision: "1-48-201-0456",
+        Observaciones: "Correo enviado desde el buzón de SCI antes de la app.", Documentos: [doc("MSCU7845120")] });
+      const d7 = Reglas.docsCaso(c7.ID)[0];
+      hecho(8, ZOE, () => Reglas.desbloquear([d7.ID], { tipo: "temporal", hasta: Reglas.hoy(), motivo: "Permitir inspección física en zona." }));
+      Datos.actualizar("BQ_Documentos", d7.ID, { DesbloqueoTemporalHasta: Reglas.hoy(-1) });
+      // BL digitado con espacio: se guarda y se envía tal cual
+      reg(7, "raul.ryc@ejemplo.test", { DependenciaCodigo: "RYC", DepositoCodigo: "D1045", Observaciones: "Control posterior.", Documentos: [doc("COSU 6200345", "Ferretería La Heroica SAS", "890123456")] });
+      hecho(5, CARLOS, () => Reglas.trasladarCompetencia(c9.ID, docsDe(c9), { DependenciaDestino: "AC", motivo: "Se surtió la nacionalización de la mercancía; compete a Acciones de Control." }));
+      // Zona Franca desbloquea, pero Carga y SCI lo siguen bloqueando → no se avisa al puerto
+      hecho(4, ZOE, () => Reglas.desbloquear(docsDe(c2), { tipo: "total", motivo: "Se verificó el FMM de ingreso." }));
+      hecho(3, CARLOS, () => Reglas.autorizarMovilizacion(c10.ID, docsDe(c10), { DepositoDestino: "ZFLC", FMM: { [docsDe(c10)[0]]: "2026-005120" }, motivo: "Ingreso a zona franca autorizado para inspección y control." }));
       // Lote masivo (un correo por depósito)
-      como("jefe.impo@ejemplo.test", () => Reglas.registrarLote(Reglas.parsearTabla(
-        "CodigoDeposito\tBL\tImportador\tNIT\tObservacion\nSPRC\tZIMU3300111\tElectro Hogar SAS\t900333444\t\nSPRC\tZIMU3300112\tElectro Hogar SAS\t900333444\t\nCTCR\tZIMU3300113\tCalzado Caribe Ltda\t800222111\tSubfacturación\nD1045\tZIMU3300114\t\t\t"),
-        { DependenciaCodigo: "IMPO", Modo: "Notificar", Observaciones: "Programa de control a subfacturación." }));
-      Datos.filtrar("BQ_Casos", (c) => c.LoteId).forEach((c) => envejecer(c, 2));
-      return c1;
+      hecho(2, IVAN, () => Reglas.registrarLote(Reglas.parsearTabla(
+        "CodigoDeposito\tBL\tFMM\tImportador\tNIT\tObservacion\nSPRC\tZIMU3300111\t\tElectro Hogar SAS\t900333444\t\nSPRC\tZIMU3300112\t\tElectro Hogar SAS\t900333444\t\nCTCR\tZIMU3300113\t\tCalzado Caribe Ltda\t800222111\tSubfacturación\nD1045\tZIMU3300114\t\t\t\t"),
+        { DependenciaCodigo: "IMPO", Notificar: true, Observaciones: "Programa de control a subfacturación." }));
+      // Otro funcionario de la misma dependencia (mismo rol, sin aprobaciones)
+      reg(1, "diana.carga@ejemplo.test", { DependenciaCodigo: "CARGA", DepositoCodigo: "PBAH", Observaciones: "Alerta del perfilamiento de riesgo.",
+        Documentos: [doc("CMDU9988776", "Distribuidora Turbaco SAS", "900777888"), doc("CMDU9988777", "Distribuidora Turbaco SAS", "900777888")] });
     },
   };
 })();

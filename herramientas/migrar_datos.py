@@ -6,11 +6,13 @@ Entrada: exportación de Lista_Bloqueos desde SharePoint (botón «Exportar → 
 para mostrar de las columnas (DOCUMENTO_TRANSPORTE, CODIGO_DEPOSITO, DIVISION-GIT_BLOQUEO, …) o con los internos (BL, CodDeposito, …).
 
 Salida en <carpeta_salida>:
-    BQ_Casos.csv          un caso por fila original (Migrado = sí); ClaveOrigen = ID original
+    BQ_Casos.csv          un caso por fila original (Origen = Migración, Anio = 0, radicado MIG-<ID>); ClaveOrigen = ID original
     BQ_Documentos.csv     un documento por fila original; ClaveOrigen enlaza con su caso
     informe_migracion.md  totales, valores sin equivalencia, BL repetidos, filas descartadas
 
-Luego: powerapps/importar_migracion.ps1 crea los elementos y asigna radicados con el ID nuevo.
+Luego: powerapps/importar_migracion.ps1 crea los elementos. Los casos migrados conservan MIG-<ID original>: así los
+radicados DSA<año>000001… del año en curso quedan libres y continuos para los bloqueos nuevos.
+El BL y el FMM se copian TAL CUAL (sin quitar guiones ni espacios): solo se descartan filas sin BL ni FMM.
 Las equivalencias de elección (dependencia, estado, depósito) están en herramientas/equivalencias.json.
 """
 import csv
@@ -51,8 +53,9 @@ def norm_txt(s):
     return re.sub(r"\s+", " ", s).strip().upper()
 
 
-def norm_bl(s):
-    return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())
+def clave_doc(s):
+    """Solo para el INFORME de posibles duplicados (no se guarda): compara sin mayúsculas, como SharePoint."""
+    return str(s or "").lower()
 
 
 def fecha(s):
@@ -87,7 +90,7 @@ def canonizar(fila):
     for k, v in fila.items():
         c = ALIAS.get(str(k).strip().upper())
         if c:
-            o[c] = str(v or "").strip()
+            o[c] = str(v or "") if c in ("BL", "FMM") else str(v or "").strip()   # BL/FMM tal cual
     return o
 
 
@@ -110,9 +113,9 @@ def main():
     casos, docs, descartadas = [], [], []
     sin_dep, sin_estado, sin_depo = Counter(), Counter(), Counter()
     for n, f in enumerate(filas, start=2):
-        bl = f.get("BL", "")
-        if not norm_bl(bl):
-            descartadas.append((n, "sin documento de transporte"))
+        bl, fmm = f.get("BL", ""), f.get("FMM", "")
+        if not bl.strip() and not fmm.strip():
+            descartadas.append((n, "sin BL ni FMM"))
             continue
         clave = f.get("ID") or f"F{n}"
         g = norm_txt(f.get("Grupo"))
@@ -139,16 +142,17 @@ def main():
         casos.append({
             "ClaveOrigen": clave, "DependenciaCodigo": dep, "DependenciaNombre": NOMBRES_DEP.get(dep, f.get("Grupo", "")),
             "DepositoCodigo": depo, "DepositoNombre": (catalogo.get(depo, {}).get("Title") or catalogo.get(depo, {}).get("Nombre") or f.get("Deposito", "")),
-            "CorreoDestino": "", "Modo": "Solo registro", "OficioRemision": "", "Estado": "Cerrado" if estado == "Desbloqueado" else "Activo",
-            "EstadoNotificacion": "No aplica", "FechaRegistro": f_bloq, "RegistradoPorCorreo": correo, "RegistradoPorNombre": nombre,
+            "Title": f"MIG-{clave}", "Anio": 0, "Consecutivo": "",
+            "CorreoDestino": "", "OficioRemision": "", "Estado": "Cerrado" if estado == "Desbloqueado" else "Vigente",
+            "Origen": "Migración", "FechaRegistro": f_bloq, "RegistradoPorCorreo": correo, "RegistradoPorNombre": nombre,
             "Observaciones": (obs + "\n" if obs else "") + f"Migrado de Lista_Bloqueos ID {clave}", "CantidadDocumentos": 1,
-            "ResumenDocumentos": bl, "LoteId": "", "Migrado": "1",
+            "ResumenDocumentos": bl if bl.strip() else f"FMM {fmm}", "LoteId": "",
         })
         docs.append({
-            "ClaveOrigen": clave, "Title": bl, "BLNorm": norm_bl(bl), "Importador": f.get("Importador", ""), "ImportadorNorm": norm_txt(f.get("Importador")),
-            "NIT": "", "DependenciaCodigo": dep, "DependenciaNombre": casos[-1]["DependenciaNombre"], "DepositoCodigo": depo,
+            "ClaveOrigen": clave, "Title": bl, "FMM": fmm, "Radicado": f"MIG-{clave}", "Importador": f.get("Importador", ""),
+            "NIT": "", "EsperaOtrasDependencias": "0", "DependenciaCodigo": dep, "DependenciaNombre": casos[-1]["DependenciaNombre"], "DepositoCodigo": depo,
             "DepositoNombre": casos[-1]["DepositoNombre"], "Estado": estado, "FechaBloqueo": f_bloq,
-            "FechaDesbloqueo": fecha(f.get("FechaDesbloqueo")), "DesbloqueoTemporalHasta": fecha(f.get("FechaTemp")), "FMM": f.get("FMM", ""),
+            "FechaDesbloqueo": fecha(f.get("FechaDesbloqueo")), "DesbloqueoTemporalHasta": fecha(f.get("FechaTemp")),
         })
     for nombre, datos in (("BQ_Casos.csv", casos), ("BQ_Documentos.csv", docs)):
         with open(salida / nombre, "w", newline="", encoding="utf-8-sig") as fh:
@@ -159,12 +163,12 @@ def main():
     # BL repetidos (misma dependencia y vigentes) → posibles duplicados del sistema anterior
     rep = defaultdict(list)
     for d in docs:
-        rep[(d["BLNorm"], d["DependenciaCodigo"])].append(d)
+        rep[(clave_doc(d["Title"] or d["FMM"]), d["DependenciaCodigo"], d["DepositoCodigo"])].append(d)
     dup = {k: v for k, v in rep.items() if len(v) > 1 and sum(x["Estado"] != "Desbloqueado" for x in v) > 1}
     multi = defaultdict(set)
     for d in docs:
         if d["Estado"] != "Desbloqueado":
-            multi[d["BLNorm"]].add(d["DependenciaCodigo"])
+            multi[clave_doc(d["Title"] or d["FMM"])].add(d["DependenciaCodigo"])
     inf = [f"# Informe de migración — {datetime.now():%Y-%m-%d %H:%M}", "", f"Archivo: `{entrada.name}`", "",
            "| Concepto | Cantidad |", "|---|---|",
            f"| Filas leídas | {len(filas)} |", f"| Casos generados | {len(casos)} |", f"| Documentos generados | {len(docs)} |",
@@ -179,11 +183,13 @@ def main():
     inf += tabla("Dependencias sin equivalencia", sin_dep, "Agregue estos valores a `dependencias` en `herramientas/equivalencias.json` y vuelva a ejecutar.")
     inf += tabla("Estados sin equivalencia (se infirió por fechas)", sin_estado, "Agréguelos a `estados` en `equivalencias.json`.")
     inf += tabla("Depósitos fuera del catálogo (quedan SIN-CATALOGO)", sin_depo, "Créelos en `BQ_Depositos` o agréguelos a `depositos` en `equivalencias.json`.")
-    inf += ["## Posibles duplicados (mismo BL vigente dos veces en la misma dependencia)", ""]
-    inf += ([f"- `{k[0]}` · {k[1]} · IDs originales {', '.join(x['ClaveOrigen'] for x in v)}" for k, v in dup.items()] or ["Ninguno."])
+    inf += ["## Posibles duplicados (mismo BL vigente dos veces en la misma dependencia y lugar)", ""]
+    inf += ([f"- `{k[0]}` · {k[1]} · {k[2]} · IDs originales {', '.join(x['ClaveOrigen'] for x in v)}" for k, v in dup.items()] or ["Ninguno."])
     inf += ["", "## Filas descartadas", ""] + ([f"- Fila {n}: {m}" for n, m in descartadas] or ["Ninguna."])
     inf += ["", "## Notas", "",
-            "- Cada fila antigua es un caso con un documento, en modo «Solo registro» y marcado `Migrado`: no se reenvía ningún correo.",
+            "- Cada fila antigua es un caso con un documento, «Solo registro» (sin CorreoDestino), Origen «Migración» y radicado `MIG-<ID>`: no se reenvía ningún correo.",
+            "- El BL y el FMM se copiaron tal cual (con guiones y espacios). Los duplicados de arriba se compararon sin distinguir mayúsculas.",
+            "- Un mismo BL vigente en varias dependencias es normal en v2.1 (coordinación): la app las mostrará enlazadas.",
             "- El NIT no existía en la lista anterior: queda vacío.",
             "- Los adjuntos de Lista_Bloqueos se copian con `importar_migracion.ps1 -CopiarAdjuntos`."]
     (salida / "informe_migracion.md").write_text("\n".join(inf) + "\n", encoding="utf-8")

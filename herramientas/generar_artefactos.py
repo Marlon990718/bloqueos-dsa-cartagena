@@ -2,7 +2,7 @@
 
     app/js/esquema.js                       esquema para el prototipo (window.ESQUEMA)
     powerapps/crear_listas_pnp.ps1          crea las 7 listas en SharePoint con PnP.PowerShell
-    powerapps/plantilla_carga_masiva.xlsx   plantilla Excel para bloqueos masivos (jefes y admin)
+    powerapps/plantilla_carga_masiva.xlsx   plantilla Excel para bloqueos masivos (dependencias y admin)
     app/plantilla_carga_masiva.csv          la misma plantilla en CSV (la descarga el prototipo)
     docs/DICCIONARIO_DATOS.md               diccionario de datos + mapeo desde Lista_Bloqueos
 
@@ -16,8 +16,9 @@ ESQ = json.loads((RAIZ / "modelo" / "esquema.json").read_text(encoding="utf-8"))
 
 COLUMNAS_PLANTILLA = [
     ("CodigoDeposito", "Código del puerto/depósito (ver hoja Depositos)", "SPRC"),
-    ("BL", "Documento de transporte (obligatorio)", "MSCU1234567"),
-    ("Importador", "Nombre del importador (opcional)", "IMPORTADORA EJEMPLO SAS"),
+    ("BL", "Documento de transporte, tal cual (obligatorio salvo zona franca)", "MSCU1234567"),
+    ("FMM", "Formulario de movimiento de mercancías (obligatorio en zona franca)", ""),
+    ("Importador", "Razón social del importador (opcional)", "IMPORTADORA EJEMPLO SAS"),
     ("NIT", "NIT sin dígito de verificación (opcional)", "900123456"),
     ("Observacion", "Observación por documento (opcional)", "Perfil de riesgo"),
 ]
@@ -122,11 +123,12 @@ def diccionario():
     for k, v in m["columnas"].items():
         md.append(f"| {k} | {v} |")
     md += ["", "## Por qué así (límites de Power Apps)", "",
-           "- **Un BL por fila** en `BQ_Documentos`: permite varios BL e importadores por caso y que la trazabilidad sea un simple `Filter(BQ_Documentos, BLNorm = x)` (delegable).",
-           "- **Columnas de texto indexadas** para todo lo que se filtra (códigos, correos, BLNorm): `=` y `StartsWith` son delegables en SharePoint; `in`, `Search` y `GroupBy` no (la app actual usa `GroupBy` y por eso deja de mostrar BL pasadas las 500/2000 filas).",
+           "- **Un documento por fila** en `BQ_Documentos`: permite varios BL/FMM e importadores por caso y que la trazabilidad sea un simple `Filter(BQ_Documentos, Title = bl || FMM = fmm)` (delegable).",
+           "- **BL y FMM sin normalizar**: se guardan exactamente como se digitaron (guiones, espacios intermedios o finales), porque así los conoce el puerto. El cruce entre dependencias es por igualdad exacta (SharePoint no distingue mayúsculas).",
+           "- **Columnas de texto indexadas** para todo lo que se filtra (códigos, correos, BL, FMM, NIT): `=` y `StartsWith` son delegables en SharePoint; `in`, `Search` y `GroupBy` no (la app actual usa `GroupBy` y por eso deja de mostrar BL pasadas las 500/2000 filas).",
            "- **Datos copiados (denormalizados)** del caso al documento (dependencia, depósito): evita búsquedas cruzadas entre listas, que no son delegables.",
            "- **Sin columnas Persona ni Búsqueda (lookup)**: se guarda el correo como texto; filtrar por correo es delegable y no depende del conector de Office 365.",
-           "- **Radicado por ID + desfase**: el ID lo asigna SharePoint, no hay contador que dos usuarios puedan leer al mismo tiempo.",
+           "- **Radicado DSA + año + consecutivo** (`DSA2026000001`): consecutivo = ID − primer ID del año + 1. El ID lo asigna SharePoint, así que dos usuarios registrando a la vez nunca obtienen el mismo número; cada 1 de enero vuelve a empezar solo. Los casos no se borran (se cierran), para que no queden huecos.",
            "- **Índices**: SharePoint permite hasta 20 por lista; se crean antes de superar 5.000 elementos (después no se pueden crear)."]
     destino = RAIZ / "docs" / "DICCIONARIO_DATOS.md"
     destino.write_text("\n".join(md) + "\n", encoding="utf-8")
@@ -155,22 +157,24 @@ def plantilla():
         ws.column_dimensions[chr(64 + i)].width = 28
         ws.cell(row=1, column=i).font = Font(bold=True, color="FFFFFF")
         ws.cell(row=1, column=i).fill = PatternFill("solid", fgColor="0F548C")
-    tabla = Table(displayName="TablaBloqueos", ref="A1:E2")
+    tabla = Table(displayName="TablaBloqueos", ref=f"A1:{chr(64 + len(COLUMNAS_PLANTILLA))}2")
     tabla.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
     ws.add_table(tabla)
     ws.freeze_panes = "A2"
     dep = wb.create_sheet("Depositos")
-    dep.append(["Codigo", "Nombre", "Tipo"])
+    dep.append(["Codigo", "Nombre", "Tipo"])  # Tipo «Zona franca» exige FMM
     dep.append(["(se llena con el catálogo BQ_Depositos al publicar)", "", ""])
     ins = wb.create_sheet("Instrucciones")
     textos = [
-        "Bloqueo masivo — Bloqueos DSA Cartagena (solo jefes y administrador)",
+        "Bloqueo masivo — Bloqueos DSA Cartagena (dependencias y administrador)",
         "",
-        "1. Escriba una fila por documento de transporte (BL) en la hoja «Bloqueos». No cambie los títulos.",
-        "2. CodigoDeposito y BL son obligatorios. Importador, NIT y Observacion son opcionales.",
+        "1. Escriba una fila por documento en la hoja «Bloqueos». No cambie los títulos.",
+        "2. CodigoDeposito es obligatorio. BL es obligatorio, salvo en zona franca, donde el obligatorio es el FMM.",
+        "   El BL y el FMM se guardan EXACTAMENTE como se escriban (con guiones o espacios). Importador, NIT y Observacion son opcionales.",
         "3. Varios BL del mismo depósito se agrupan en UN solo caso y UN solo correo al depósito.",
         "4. En la app: Carga masiva → copie las filas (sin títulos o con títulos) y péguelas, o cargue el archivo CSV.",
-        "5. La app valida cada fila antes de guardar (depósito existe, BL no repetido, BL ya bloqueado por su dependencia).",
+        "5. La app valida cada fila antes de guardar (lugar existe, documento no repetido, ya bloqueado por su dependencia en ese lugar).",
+        "   Si otra dependencia ya lo tiene bloqueado se registra igual y se avisa a ambas dependencias.",
         "6. Elija si se notifica por correo o es solo registro (en ese caso, indique el oficio de remisión).",
         "",
         "Columnas:",

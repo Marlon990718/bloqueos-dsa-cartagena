@@ -8,8 +8,7 @@
     { ruta: "inicio", texto: "Inicio", icono: "inicio" },
     { ruta: "nuevo", texto: "Nuevo bloqueo", icono: "nuevo", permiso: "registrar" },
     { ruta: "masiva", texto: "Carga masiva", icono: "capas", permiso: "masiva" },
-    { ruta: "aprobaciones", texto: "Aprobaciones", icono: "aprobar", permiso: "aprobar", contador: () => Reglas.pendientesDeAprobar().length },
-    { ruta: "bloqueos", texto: "Bloqueos", icono: "lista" },
+    { ruta: "bloqueos", texto: "Bloqueos", icono: "lista", contador: () => Reglas.miDependencia() ? Datos.filtrar("BQ_Documentos", (d) => d.DependenciaCodigo === Reglas.miDependencia() && Reglas.VIGENTES.includes(d.Estado) && Reglas.retenedores(d).length).length : 0, titulo: "documentos compartidos con otra dependencia" },
     { ruta: "trazabilidad", texto: "Trazabilidad", icono: "traza" },
     { ruta: "correos", texto: "Correos enviados", icono: "correo" },
     { ruta: "admin", texto: "Administración", icono: "ajustes", permiso: "admin" },
@@ -46,9 +45,10 @@
           <p>Registro, notificación y trazabilidad de bloqueos de documentos de transporte y mercancías.</p>
           <ul class="login-puntos">
             <li>${ico("enviar")} Notificación automática al puerto o depósito, con copia a quien bloquea</li>
-            <li>${ico("traza")} Trazabilidad: qué dependencias bloquearon un mismo BL</li>
-            <li>${ico("aprobar")} Aprobación del jefe para funcionarios designados</li>
-            <li>${ico("capas")} Bloqueos masivos desde Excel (jefes y administrador)</li>
+            <li>${ico("traza")} Coordinación: si otra dependencia ya bloqueó el documento, se avisa a ambas</li>
+            <li>${ico("abierto")} El depósito recibe el desbloqueo solo cuando todas las dependencias lo desbloquean</li>
+            <li>${ico("traslado")} Traslado de competencia y movilización autorizada hacia zona franca</li>
+            <li>${ico("capas")} Bloqueos masivos desde Excel</li>
           </ul>
         </section>
         <section class="login-panel">
@@ -79,8 +79,7 @@
       if (!u) { App.salir(); return; }
       Reglas.sesion = u;
       const { r, p } = App.ruta();
-      const item = MENU.find((m) => m.ruta === r) || (r === "caso" ? MENU.find((m) => m.ruta === "bloqueos") : null);
-      const app = document.getElementById("app");
+      const item = MENU.find((m) => m.ruta === r) || (r === "caso" ? MENU.find((m) => m.ruta === "bloqueos") : null);      const app = document.getElementById("app");
       app.className = "con-sesion";
       const dep = u.DependenciaCodigo ? Reglas.dependencia(u.DependenciaCodigo) : null;
       const rol = ESQUEMA.roles.find((x) => x.codigo === u.Rol);
@@ -89,10 +88,10 @@
           <div class="marca"><img src="img/logo_dsa.jpg" alt="" width="40" height="40"><div><b>Bloqueos</b><small>DSA Cartagena · DIAN</small></div></div>
           <ul>${MENU.filter((m) => !m.permiso || Reglas.puede(m.permiso)).map((m) => {
             const n = m.contador ? m.contador() : 0;
-            return `<li><a href="#/${m.ruta}" class="${item === m ? "activo" : ""}" data-ruta="${m.ruta}">${ico(m.icono)}<span>${m.texto}</span>${n ? `<span class="contador">${n}</span>` : ""}</a></li>`;
+            return `<li><a href="#/${m.ruta}" class="${item === m ? "activo" : ""}" data-ruta="${m.ruta}">${ico(m.icono)}<span>${m.texto}</span>${n ? `<span class="contador" title="${n} ${m.titulo || ""}">${n}</span>` : ""}</a></li>`;
           }).join("")}</ul>
           <div class="menu-pie">
-            <div class="yo"><span class="avatar">${iniciales(u.Title)}</span><div><b>${esc(u.Title)}</b><small>${esc(rol ? rol.nombre : u.Rol)}${dep ? " · " + esc(dep.Title) : ""}</small></div></div>
+            <div class="yo"><span class="avatar">${iniciales(u.Title)}</span><div><b>${esc(u.Title)}</b><small>${dep ? esc(dep.Title) : esc(rol ? rol.nombre : u.Rol)}</small></div></div>
             <button class="btn-texto" id="salir">${ico("salir")} Cambiar de usuario</button>
           </div>
         </nav>
@@ -100,7 +99,7 @@
           <header class="barra">
             <button class="btn-icono solo-movil" id="abrir-menu" aria-label="Abrir menú">${ico("menu")}</button>
             <form class="buscador" id="buscador" role="search">${ico("buscar")}
-              <input id="buscar-bl" type="search" placeholder="Buscar un BL en todas las dependencias…" aria-label="Buscar documento de transporte" autocomplete="off">
+              <input id="buscar-bl" type="search" placeholder="Buscar un BL o FMM (tal como se escribió)…" aria-label="Buscar documento de transporte o FMM" autocomplete="off">
               <kbd>Enter</kbd></form>
             <div class="barra-der"><span class="fecha-hoy">${ico("reloj", 16)} ${UI.fFecha(Reglas.hoy())}</span></div>
           </header>
@@ -111,8 +110,8 @@
       app.querySelectorAll(".menu a").forEach((a) => a.addEventListener("click", () => app.classList.remove("menu-abierto")));
       app.querySelector("#buscador").onsubmit = (e) => {
         e.preventDefault();
-        const v = app.querySelector("#buscar-bl").value.trim();
-        if (v) App.ir("trazabilidad/" + encodeURIComponent(v));
+        const v = app.querySelector("#buscar-bl").value;   // sin recortar: el BL se busca tal como se escribió
+        if (Reglas.tiene(v)) App.ir("trazabilidad/" + encodeURIComponent(v));
       };
       const cont = app.querySelector("#contenido");
       const fn = vistas[r];

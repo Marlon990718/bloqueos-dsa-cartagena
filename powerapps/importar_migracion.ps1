@@ -1,14 +1,20 @@
 ﻿# Carga en SharePoint los CSV generados por herramientas/migrar_datos.py (BQ_Casos.csv y BQ_Documentos.csv).
 # Requiere PnP.PowerShell 2.x y que las listas existan (crear_listas_pnp.ps1).
 #
-#   .\importar_migracion.ps1 -Carpeta ..\salidas\migracion -ClientId <id-app> [-CopiarAdjuntos] [-Prueba]
+#   .\importar_migracion.ps1 -Carpeta ..\salidas\migracion -Sitio <url-del-sitio> -ClientId <id-app> [-CopiarAdjuntos] [-Prueba]
 #
 #   -Prueba          solo muestra lo que haría (no escribe).
 #   -CopiarAdjuntos  copia los adjuntos de cada elemento de Lista_Bloqueos (ID = ClaveOrigen) al caso nuevo.
-# Es reanudable: si un caso con «Migrado de Lista_Bloqueos ID n» ya existe, lo salta.
+#
+# v2.1: los casos migrados llevan radicado «MIG-<ID original>», Anio = 0 y Origen = «Migración». Como Anio = 0, NO cuentan
+# para el consecutivo DSA<año>000001… de los bloqueos nuevos (fnConsecutivo filtra por Anio). El BL y el FMM se cargan TAL CUAL.
+# Es reanudable: si ya existe un caso con Title «MIG-<ID>», lo salta.
+#
+# IMPORTANTE (verificar en la prueba de la Fase 5): SharePoint guarda los espacios finales de una columna de texto, pero algunas
+# herramientas (Excel, Import-Csv) pueden recortarlos. Compare 5–10 BL con espacios del informe contra lo cargado.
 param(
     [Parameter(Mandatory = $true)][string]$Carpeta,
-    [string]$Sitio = "https://<inquilino>.sharepoint.com/sites/<sitio>",
+    [Parameter(Mandatory = $true)][string]$Sitio,
     [Parameter(Mandatory = $true)][string]$ClientId,
     [switch]$CopiarAdjuntos,
     [switch]$Prueba
@@ -18,32 +24,29 @@ Connect-PnPOnline -Url $Sitio -Interactive -ClientId $ClientId
 
 $casos = Import-Csv (Join-Path $Carpeta 'BQ_Casos.csv') -Delimiter ';' -Encoding UTF8
 $docs = Import-Csv (Join-Path $Carpeta 'BQ_Documentos.csv') -Delimiter ';' -Encoding UTF8 | Group-Object ClaveOrigen -AsHashTable -AsString
-$prefijo = (Get-PnPListItem -List 'BQ_Parametros' | Where-Object { $_['Title'] -eq 'PrefijoRadicado' })['Valor']
-$desfase = [int](Get-PnPListItem -List 'BQ_Parametros' | Where-Object { $_['Title'] -eq 'DesfaseRadicado' })['Valor']
 $ya = @{}
-Get-PnPListItem -List 'BQ_Casos' -PageSize 2000 -Fields 'Observaciones' | ForEach-Object {
-    if ($_['Observaciones'] -match 'Migrado de Lista_Bloqueos ID (\S+)') { $ya[$Matches[1]] = $true }
+Get-PnPListItem -List 'BQ_Casos' -PageSize 2000 -Fields 'Title' | ForEach-Object {
+    if ($_['Title'] -like 'MIG-*') { $ya[$_['Title']] = $true }
 }
 $n = 0
 foreach ($c in $casos) {
     $n++
-    if ($ya.ContainsKey($c.ClaveOrigen)) { Write-Host "= $($c.ClaveOrigen) ya migrado"; continue }
+    $radicado = $c.Title   # MIG-<ID original>
+    if ($ya.ContainsKey($radicado)) { Write-Host "= $radicado ya migrado"; continue }
     $valores = @{
-        Title = '(migrando)'; DependenciaCodigo = $c.DependenciaCodigo; DependenciaNombre = $c.DependenciaNombre
-        DepositoCodigo = $c.DepositoCodigo; DepositoNombre = $c.DepositoNombre; Modo = $c.Modo; Estado = $c.Estado
-        EstadoNotificacion = $c.EstadoNotificacion; RegistradoPorCorreo = $c.RegistradoPorCorreo; RegistradoPorNombre = $c.RegistradoPorNombre
-        Observaciones = $c.Observaciones; CantidadDocumentos = [int]$c.CantidadDocumentos; ResumenDocumentos = $c.ResumenDocumentos; Migrado = $true
+        Title = $radicado; Anio = 0; DependenciaCodigo = $c.DependenciaCodigo; DependenciaNombre = $c.DependenciaNombre
+        DepositoCodigo = $c.DepositoCodigo; DepositoNombre = $c.DepositoNombre; CorreoDestino = ''; OficioRemision = $c.OficioRemision
+        Estado = $c.Estado; Origen = 'Migración'; RegistradoPorCorreo = $c.RegistradoPorCorreo; RegistradoPorNombre = $c.RegistradoPorNombre
+        Observaciones = $c.Observaciones; CantidadDocumentos = [int]$c.CantidadDocumentos; ResumenDocumentos = $c.ResumenDocumentos
     }
     if ($c.FechaRegistro) { $valores.FechaRegistro = [datetime]$c.FechaRegistro } else { $valores.FechaRegistro = Get-Date }
-    if ($Prueba) { Write-Host "[prueba] caso $($c.ClaveOrigen) · $($c.ResumenDocumentos)"; continue }
+    if ($Prueba) { Write-Host "[prueba] $radicado · «$($c.ResumenDocumentos)»"; continue }
     $item = Add-PnPListItem -List 'BQ_Casos' -Values $valores
-    $radicado = "{0}-{1}-{2:D5}" -f $prefijo, ([datetime]$valores.FechaRegistro).Year, ($item.Id + $desfase)
-    Set-PnPListItem -List 'BQ_Casos' -Identity $item.Id -Values @{ Title = $radicado } | Out-Null
     foreach ($d in $docs[$c.ClaveOrigen]) {
         $v = @{
-            Title = $d.Title; BLNorm = $d.BLNorm; CasoId = $item.Id; Radicado = $radicado; Importador = $d.Importador; ImportadorNorm = $d.ImportadorNorm
-            NIT = $d.NIT; DependenciaCodigo = $d.DependenciaCodigo; DependenciaNombre = $d.DependenciaNombre; DepositoCodigo = $d.DepositoCodigo
-            DepositoNombre = $d.DepositoNombre; Estado = $d.Estado; FMM = $d.FMM
+            Title = $d.Title; FMM = $d.FMM; CasoId = $item.Id; Radicado = $radicado; Importador = $d.Importador; NIT = $d.NIT
+            DependenciaCodigo = $d.DependenciaCodigo; DependenciaNombre = $d.DependenciaNombre; DepositoCodigo = $d.DepositoCodigo
+            DepositoNombre = $d.DepositoNombre; Estado = $d.Estado; EsperaOtrasDependencias = $false
         }
         foreach ($f in 'FechaBloqueo', 'FechaDesbloqueo', 'DesbloqueoTemporalHasta') { if ($d.$f) { $v[$f] = [datetime]$d.$f } }
         Add-PnPListItem -List 'BQ_Documentos' -Values $v | Out-Null
@@ -57,6 +60,6 @@ foreach ($c in $casos) {
             Add-PnPListItemAttachment -List 'BQ_Casos' -Identity $item.Id -Path (Join-Path $tmp $a.FileName) | Out-Null
         }
     }
-    Write-Host "+ [$n/$($casos.Count)] $radicado ← Lista_Bloqueos $($c.ClaveOrigen)"
+    Write-Host "+ [$n/$($casos.Count)] $radicado"
 }
-Write-Host 'Migración terminada.'
+Write-Host 'Migración terminada. Los bloqueos nuevos empezarán en DSA<año>000001.'

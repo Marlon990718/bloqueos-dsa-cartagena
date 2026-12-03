@@ -1,12 +1,12 @@
 /* GENERADO por herramientas/generar_artefactos.py desde modelo/esquema.json — no editar a mano. */
 window.ESQUEMA = {
  "$comentario": "FUENTE ÚNICA del modelo de datos de Bloqueos DSA Cartagena v2. Si cambia algo aquí, ejecutar: python -X utf8 herramientas/generar_artefactos.py",
- "version": "2.0.0-propuesta",
+ "version": "2.1.0-propuesta",
  "sitio": "https://<inquilino>.sharepoint.com/sites/<sitio>",
  "parametros": {
   "BuzonBloqueos": "bloqueos.cartagena@ejemplo.test",
-  "PrefijoRadicado": "BQ",
-  "DesfaseRadicado": 0,
+  "PrefijoRadicado": "DSA",
+  "DigitosConsecutivo": 6,
   "MaxFilasCargaMasiva": 200,
   "DiasAlertaDesbloqueoTemporal": 2
  },
@@ -14,47 +14,37 @@ window.ESQUEMA = {
   {
    "codigo": "Admin",
    "nombre": "Administrador",
-   "descripcion": "Gestiona usuarios, catálogos y parámetros. Puede registrar, aprobar, desbloquear y hacer cargas masivas en cualquier dependencia."
+   "descripcion": "Gestiona usuarios, catálogos y parámetros. Ve todos los bloqueos y puede actuar sobre cualquiera."
   },
   {
-   "codigo": "Jefe",
-   "nombre": "Jefe de grupo / división",
-   "descripcion": "Registra bloqueos de su dependencia (se notifican de inmediato), aprueba los de sus funcionarios designados, desbloquea y hace cargas masivas."
-  },
-  {
-   "codigo": "Designado",
-   "nombre": "Funcionario designado",
-   "descripcion": "Registra bloqueos de su dependencia, pero quedan «Pendiente de aprobación» hasta que el jefe los aprueba; solo entonces se envía el correo."
+   "codigo": "Dependencia",
+   "nombre": "Dependencia (grupo / división)",
+   "descripcion": "Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU dependencia, sin aprobaciones. Ve solo los de su dependencia y los de otras cuando comparten un mismo documento."
   },
   {
    "codigo": "Consulta",
-   "nombre": "Funcionario de consulta",
-   "descripcion": "Solo consulta y valida: bloqueos, trazabilidad y detalle. No registra ni modifica."
+   "nombre": "Consulta",
+   "descripcion": "Solo consulta y valida: ve todos los bloqueos, la trazabilidad y el detalle. No registra ni modifica."
   }
  ],
  "catalogos": {
   "EstadoCaso": [
-   "Pendiente aprobación",
-   "Rechazado",
-   "Activo",
+   "Vigente",
    "Cerrado"
   ],
   "EstadoDocumento": [
-   "Pendiente aprobación",
    "Bloqueado",
    "Desbloqueo temporal",
    "Desbloqueado",
-   "Rechazado"
+   "Trasladado",
+   "Movilización autorizada"
   ],
-  "Modo": [
-   "Notificar",
-   "Solo registro"
-  ],
-  "EstadoNotificacion": [
-   "No aplica",
-   "Pendiente",
-   "Enviada",
-   "Error"
+  "OrigenCaso": [
+   "Registro",
+   "Carga masiva",
+   "Traslado de competencia",
+   "Movilización",
+   "Migración"
   ],
   "TipoDeposito": [
    "Puerto",
@@ -67,7 +57,7 @@ window.ESQUEMA = {
   {
    "nombre": "BQ_Casos",
    "titulo": "Casos de bloqueo",
-   "descripcion": "Encabezado de cada bloqueo (un registro = un oficio/correo a un puerto o depósito). Sus documentos de transporte están en BQ_Documentos.",
+   "descripcion": "Encabezado de cada bloqueo (un registro = una comunicación a un puerto, depósito o zona franca). Sus documentos están en BQ_Documentos.",
    "adjuntos": true,
    "columnas": [
     {
@@ -75,7 +65,20 @@ window.ESQUEMA = {
      "mostrar": "Radicado",
      "tipo": "Text",
      "indexada": true,
-     "nota": "BQ-AAAA-NNNNN. Se asigna con el ID del elemento + desfase (sin contador, sin choques entre usuarios)."
+     "nota": "DSA + año + consecutivo de 6 dígitos (DSA2026000001). Consecutivo = ID − primer ID del año + 1: lo asigna SharePoint, sin contador que dos usuarios puedan leer a la vez."
+    },
+    {
+     "interno": "Anio",
+     "mostrar": "Año del radicado",
+     "tipo": "Number",
+     "requerida": true,
+     "indexada": true,
+     "nota": "Año de registro. 0 en los casos migrados (no consumen consecutivo)."
+    },
+    {
+     "interno": "Consecutivo",
+     "mostrar": "Consecutivo del año",
+     "tipo": "Number"
     },
     {
      "interno": "DependenciaCodigo",
@@ -92,29 +95,28 @@ window.ESQUEMA = {
     },
     {
      "interno": "DepositoCodigo",
-     "mostrar": "Puerto / depósito (código)",
+     "mostrar": "Puerto / depósito / zona franca (código)",
      "tipo": "Text",
      "requerida": true,
      "indexada": true
     },
     {
      "interno": "DepositoNombre",
-     "mostrar": "Puerto / depósito",
+     "mostrar": "Puerto / depósito / zona franca",
      "tipo": "Text",
      "requerida": true
     },
     {
-     "interno": "CorreoDestino",
-     "mostrar": "Correo del puerto / depósito",
-     "tipo": "Note",
-     "nota": "Copia del correo del catálogo en el momento del registro (si el catálogo cambia, el histórico no)."
+     "interno": "DepositoTipo",
+     "mostrar": "Tipo de lugar",
+     "tipo": "Text",
+     "nota": "Copia del catálogo (Zona franca exige FMM)."
     },
     {
-     "interno": "Modo",
-     "mostrar": "Modo",
-     "tipo": "Choice",
-     "opciones": "Modo",
-     "requerida": true
+     "interno": "CorreoDestino",
+     "mostrar": "Correo al que se notificó",
+     "tipo": "Note",
+     "nota": "Vacío = «Solo registro» (la comunicación se hizo por fuera de la app: ver oficio o adjunto)."
     },
     {
      "interno": "OficioRemision",
@@ -128,18 +130,26 @@ window.ESQUEMA = {
      "tipo": "Choice",
      "opciones": "EstadoCaso",
      "requerida": true,
-     "indexada": true
+     "indexada": true,
+     "nota": "Vigente mientras algún documento esté bloqueado o en desbloqueo temporal."
     },
     {
-     "interno": "EstadoNotificacion",
-     "mostrar": "Notificación",
+     "interno": "Origen",
+     "mostrar": "Origen",
      "tipo": "Choice",
-     "opciones": "EstadoNotificacion"
+     "opciones": "OrigenCaso",
+     "requerida": true
     },
     {
-     "interno": "FechaNotificacion",
-     "mostrar": "Fecha de notificación",
-     "tipo": "DateTime"
+     "interno": "CasoOrigenId",
+     "mostrar": "ID del caso de origen",
+     "tipo": "Number",
+     "nota": "Traslado de competencia o movilización: caso del que viene."
+    },
+    {
+     "interno": "CasoOrigenRadicado",
+     "mostrar": "Radicado de origen",
+     "tipo": "Text"
     },
     {
      "interno": "FechaRegistro",
@@ -162,24 +172,10 @@ window.ESQUEMA = {
      "tipo": "Text"
     },
     {
-     "interno": "AprobadorCorreo",
-     "mostrar": "Aprobado / rechazado por",
-     "tipo": "Text"
-    },
-    {
-     "interno": "FechaAprobacion",
-     "mostrar": "Fecha de aprobación",
-     "tipo": "DateTime"
-    },
-    {
-     "interno": "MotivoRechazo",
-     "mostrar": "Motivo de rechazo",
-     "tipo": "Note"
-    },
-    {
      "interno": "Observaciones",
      "mostrar": "Observaciones",
-     "tipo": "Note"
+     "tipo": "Note",
+     "nota": "Opcional."
     },
     {
      "interno": "CantidadDocumentos",
@@ -190,40 +186,35 @@ window.ESQUEMA = {
      "interno": "ResumenDocumentos",
      "mostrar": "Documentos (resumen)",
      "tipo": "Note",
-     "nota": "BL separados por «; » para mostrar en listas y en el correo."
+     "nota": "BL o FMM separados por «; » para mostrar en listas."
     },
     {
      "interno": "LoteId",
      "mostrar": "Lote de carga masiva",
      "tipo": "Text",
      "indexada": true
-    },
-    {
-     "interno": "Migrado",
-     "mostrar": "Migrado de Lista_Bloqueos",
-     "tipo": "Boolean"
     }
    ]
   },
   {
    "nombre": "BQ_Documentos",
    "titulo": "Documentos bloqueados",
-   "descripcion": "Un documento de transporte (BL) por fila, con su importador y NIT. Es la tabla de TRAZABILIDAD: un mismo BL puede aparecer en varios casos de distintas dependencias.",
+   "descripcion": "Un documento por fila (BL y/o FMM), con importador y NIT opcionales. Es la tabla de TRAZABILIDAD: un mismo documento puede aparecer en casos de varias dependencias.",
    "columnas": [
     {
      "interno": "Title",
-     "mostrar": "Documento de transporte (BL)",
+     "mostrar": "BL / documento de transporte",
      "tipo": "Text",
-     "requerida": true,
-     "nota": "Tal como se digitó."
+     "requerida": false,
+     "indexada": true,
+     "nota": "EXACTAMENTE como se digitó (con guiones o espacios). Obligatorio salvo en zona franca, donde manda el FMM."
     },
     {
-     "interno": "BLNorm",
-     "mostrar": "BL normalizado",
+     "interno": "FMM",
+     "mostrar": "FMM (formulario de movimiento de mercancías)",
      "tipo": "Text",
-     "requerida": true,
      "indexada": true,
-     "nota": "Mayúsculas, sin espacios, guiones, puntos ni barras. Toda búsqueda y cruce se hace por aquí (StartsWith / = son delegables)."
+     "nota": "Obligatorio cuando el lugar es una zona franca. Tal como se digitó."
     },
     {
      "interno": "CasoId",
@@ -240,21 +231,17 @@ window.ESQUEMA = {
     },
     {
      "interno": "Importador",
-     "mostrar": "Importador",
-     "tipo": "Text"
-    },
-    {
-     "interno": "ImportadorNorm",
-     "mostrar": "Importador normalizado",
+     "mostrar": "Razón social del importador",
      "tipo": "Text",
-     "indexada": true
+     "indexada": true,
+     "nota": "Opcional."
     },
     {
      "interno": "NIT",
      "mostrar": "NIT",
      "tipo": "Text",
      "indexada": true,
-     "nota": "Solo dígitos, sin dígito de verificación."
+     "nota": "Opcional. Solo dígitos, sin dígito de verificación."
     },
     {
      "interno": "DependenciaCodigo",
@@ -270,13 +257,13 @@ window.ESQUEMA = {
     },
     {
      "interno": "DepositoCodigo",
-     "mostrar": "Puerto / depósito (código)",
+     "mostrar": "Lugar (código)",
      "tipo": "Text",
      "indexada": true
     },
     {
      "interno": "DepositoNombre",
-     "mostrar": "Puerto / depósito",
+     "mostrar": "Lugar",
      "tipo": "Text"
     },
     {
@@ -295,7 +282,7 @@ window.ESQUEMA = {
     },
     {
      "interno": "FechaDesbloqueo",
-     "mostrar": "Fecha de desbloqueo",
+     "mostrar": "Fecha de desbloqueo / cierre",
      "tipo": "DateTime"
     },
     {
@@ -305,32 +292,44 @@ window.ESQUEMA = {
     },
     {
      "interno": "MotivoDesbloqueo",
-     "mostrar": "Motivo / soporte del desbloqueo",
+     "mostrar": "Motivo / soporte del cierre",
      "tipo": "Note"
     },
     {
      "interno": "DesbloqueadoPorCorreo",
-     "mostrar": "Desbloqueado por",
+     "mostrar": "Cerrado por",
      "tipo": "Text"
     },
     {
-     "interno": "FMM",
-     "mostrar": "FMM",
-     "tipo": "Text",
-     "nota": "Se conserva de la lista original (formulario de movimiento de mercancías, zona franca)."
+     "interno": "EsperaOtrasDependencias",
+     "mostrar": "Desbloqueo en espera de otras dependencias",
+     "tipo": "Boolean",
+     "indexada": true,
+     "nota": "Sí = esta dependencia ya desbloqueó, pero otra lo sigue bloqueando en el mismo lugar: aún no se avisa al depósito."
+    },
+    {
+     "interno": "CasoDestinoId",
+     "mostrar": "ID del caso destino",
+     "tipo": "Number",
+     "nota": "Traslado de competencia o movilización: caso nuevo que continúa el bloqueo."
+    },
+    {
+     "interno": "CasoDestinoRadicado",
+     "mostrar": "Radicado destino",
+     "tipo": "Text"
     },
     {
      "interno": "Observacion",
      "mostrar": "Observación del documento",
      "tipo": "Note",
-     "nota": "Opcional, por BL (viene de la carga masiva)."
+     "nota": "Opcional (viene de la carga masiva)."
     }
    ]
   },
   {
    "nombre": "BQ_Depositos",
-   "titulo": "Puertos y depósitos",
-   "descripcion": "Catálogo. Al elegir el puerto/depósito la app conoce internamente el correo al que se notifica.",
+   "titulo": "Puertos, depósitos y zonas francas",
+   "descripcion": "Catálogo. Al elegir el lugar la app conoce internamente el correo al que se notifica.",
    "columnas": [
     {
      "interno": "Title",
@@ -356,8 +355,7 @@ window.ESQUEMA = {
      "interno": "Correos",
      "mostrar": "Correos de notificación",
      "tipo": "Note",
-     "requerida": true,
-     "nota": "Uno o varios, separados por «;»."
+     "nota": "Uno o varios, separados por «;». Sin correo solo admite «Solo registro»."
     },
     {
      "interno": "Activo",
@@ -370,7 +368,7 @@ window.ESQUEMA = {
   {
    "nombre": "BQ_Dependencias",
    "titulo": "Dependencias",
-   "descripcion": "Catálogo de dependencias que pueden ordenar bloqueos.",
+   "descripcion": "Catálogo de dependencias que pueden ordenar bloqueos. Su correo recibe las notificaciones de coordinación entre dependencias.",
    "columnas": [
     {
      "interno": "Title",
@@ -389,7 +387,9 @@ window.ESQUEMA = {
     {
      "interno": "Correo",
      "mostrar": "Correo de la dependencia",
-     "tipo": "Text"
+     "tipo": "Text",
+     "requerida": true,
+     "nota": "Buzón del grupo o del jefe. Recibe copia de sus bloqueos y los avisos de coordinación."
     },
     {
      "interno": "Activo",
@@ -430,7 +430,7 @@ window.ESQUEMA = {
      "mostrar": "Dependencia (código)",
      "tipo": "Text",
      "indexada": true,
-     "nota": "Vacío para Admin y Consulta (ven todo)."
+     "nota": "Obligatoria para el rol Dependencia. Vacía para Admin y Consulta (ven todo)."
     },
     {
      "interno": "Activo",
@@ -443,7 +443,7 @@ window.ESQUEMA = {
   {
    "nombre": "BQ_Historial",
    "titulo": "Historial (auditoría)",
-   "descripcion": "Solo se agrega, nunca se edita: registro, aprobación, rechazo, notificación, desbloqueo, cambios de catálogo.",
+   "descripcion": "Solo se agrega, nunca se edita: registro, notificaciones, coordinación, desbloqueo, traslado, movilización, cambios de catálogo.",
    "columnas": [
     {
      "interno": "Title",
@@ -461,12 +461,6 @@ window.ESQUEMA = {
      "interno": "Radicado",
      "mostrar": "Radicado",
      "tipo": "Text"
-    },
-    {
-     "interno": "BLNorm",
-     "mostrar": "BL normalizado",
-     "tipo": "Text",
-     "indexada": true
     },
     {
      "interno": "UsuarioCorreo",
@@ -490,7 +484,7 @@ window.ESQUEMA = {
   {
    "nombre": "BQ_Parametros",
    "titulo": "Parámetros",
-   "descripcion": "Clave / valor (buzón, prefijo y desfase del radicado, límites).",
+   "descripcion": "Clave / valor (buzón, prefijo y dígitos del radicado, límites).",
    "columnas": [
     {
      "interno": "Title",
@@ -511,7 +505,7 @@ window.ESQUEMA = {
  "mapeo_lista_original": {
   "lista": "Lista_Bloqueos",
   "columnas": {
-   "BL (DOCUMENTO_TRANSPORTE)": "BQ_Documentos.Title + BLNorm",
+   "BL (DOCUMENTO_TRANSPORTE)": "BQ_Documentos.Title, tal cual (sin normalizar)",
    "CodDeposito (CODIGO_DEPOSITO)": "BQ_Casos.DepositoCodigo (se cruza con BQ_Depositos; si no existe queda «SIN-CATALOGO»)",
    "GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección)": "BQ_Casos.DependenciaCodigo / DependenciaNombre (tabla de equivalencias en herramientas/equivalencias.json)",
    "UsuarioBloqueo (FUNCIONARIO_BLOQUEO, persona)": "BQ_Casos.RegistradoPorCorreo / RegistradoPorNombre",
@@ -522,8 +516,8 @@ window.ESQUEMA = {
    "IMPORTADOR": "BQ_Documentos.Importador",
    "Observaci_x00f3_n (OBSERVACIONES)": "BQ_Casos.Observaciones",
    "col_eleccion (FMM)": "BQ_Documentos.FMM",
-   "Datos adjuntos": "Adjuntos de BQ_Casos (copiar con el script de migración, paso manual/PnP)",
-   "ID": "BQ_Casos.Observaciones agrega «Migrado de Lista_Bloqueos ID n»"
+   "Datos adjuntos": "Adjuntos de BQ_Casos (importar_migracion.ps1 -CopiarAdjuntos)",
+   "ID": "BQ_Casos.Title = «MIG-<ID original>», Origen = Migración, Anio = 0 (no consume consecutivo DSA)"
   }
  }
 };

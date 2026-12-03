@@ -222,7 +222,7 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--marca); fo
 .bandeja b { font-size: 13px; } .bandeja small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tipo { justify-self: start; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 0 6px; border-radius: 4px; background: var(--gris-suave); color: var(--texto-2); }
 .tipo-bloqueo { background: var(--rojo-suave); color: var(--rojo); } .tipo-desbloqueo { background: var(--verde-suave); color: var(--verde); }
-.tipo-aprobación { background: var(--ambar-suave); color: var(--ambar); } .tipo-aprobado { background: var(--azul-suave); color: var(--azul); }
+.tipo-coordinación { background: var(--ambar-suave); color: var(--ambar); } .tipo-traslado, .tipo-movilización { background: var(--azul-suave); color: var(--azul); }
 .cabecera-correo { display: grid; grid-template-columns: 60px 1fr; gap: 4px 10px; font-size: 13px; padding-bottom: 12px; border-bottom: 1px solid var(--borde); margin: 0 0 16px; }
 .cabecera-correo dt { color: var(--texto-3); } .cabecera-correo dd { margin: 0; overflow-wrap: anywhere; }
 .cuerpo-correo { font-size: 14px; max-width: 760px; }
@@ -267,3 +267,18 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--marca); fo
   h1 { font-size: 20px; }
 }
 @media print { .menu, .barra, .cabecera-acc, .btn { display: none !important; } #app.con-sesion { display: block; } .tarjeta { box-shadow: none; } }
+
+/* ---- v2.1: documentos tal cual, coordinación entre dependencias, acciones del caso ---- */
+.doc { white-space: pre-wrap; font-family: var(--mono, ui-monospace, Consolas, monospace); font-size: .95em; }
+.doc-vacio { color: var(--texto-2); }
+.opcional { font-weight: 400; color: var(--texto-2); font-size: 12px; }
+.otras-dep { display: flex; flex-direction: column; gap: 2px; }
+.otras-dep a { font-size: 12.5px; }
+.banda { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--radio); padding: 10px 14px; margin-bottom: 12px; background: var(--azul-suave); color: var(--marca-texto); }
+.banda-ambar { background: var(--ambar-suave); color: var(--ambar); }
+.acciones-doc { display: flex; flex-wrap: wrap; gap: 8px; }
+.lista-fmm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: center; }
+.lista-fmm span { font-size: 13px; }.mb { margin-bottom: 10px; }
+.nowrap { white-space: nowrap; }
+.pila-check { display: flex; flex-direction: column; gap: 4px; justify-content: flex-end; }
+fieldset.campo { border: 0; padding: 0; margin: 0; min-width: 0; }

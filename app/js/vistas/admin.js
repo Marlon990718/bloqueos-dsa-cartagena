@@ -15,19 +15,19 @@
         <label class="campo"><span>Nombre <i>*</i></span><input name="Title" value="${esc(u.Title)}"></label>
         <label class="campo"><span>Correo <i>*</i></span><input name="Correo" type="email" value="${esc(u.Correo)}"></label>
         <label class="campo"><span>Rol <i>*</i></span><select name="Rol">${opc(ESQUEMA.roles.map((r) => [r.codigo, r.nombre]), u.Rol || "Consulta")}</select></label>
-        <label class="campo"><span>Dependencia</span><select name="DependenciaCodigo">${opc(depsOpc(), u.DependenciaCodigo, "(todas — Admin / Consulta)")}</select></label>
+        <label class="campo"><span>Dependencia</span><select name="DependenciaCodigo">${opc(depsOpc(), u.DependenciaCodigo, "(ninguna — Admin / Consulta ven todo)")}</select></label>
         <label class="check"><input type="checkbox" name="Activo" ${u.Activo !== false ? "checked" : ""}> Activo</label></div>`,
       leer: (f) => ({ Title: f.Title.value.trim(), Correo: f.Correo.value.trim().toLowerCase(), Rol: f.Rol.value, DependenciaCodigo: f.DependenciaCodigo.value, Activo: f.Activo.checked }),
     },
     depositos: {
-      titulo: "Puertos y depósitos", lista: "BQ_Depositos", orden: (a, b) => a.Title.localeCompare(b.Title),
+      titulo: "Lugares (puertos, depósitos, zonas francas)", lista: "BQ_Depositos", orden: (a, b) => a.Title.localeCompare(b.Title),
       columnas: [["Código", (d) => `<code>${esc(d.Codigo)}</code>`], ["Nombre", (d) => `<b>${esc(d.Title)}</b>`], ["Tipo", (d) => esc(d.Tipo)],
         ["Correos de notificación", (d) => Reglas.correos(d.Correos).length ? Reglas.correos(d.Correos).map(esc).join("<br>") : `<span class="c-error">${ico("alerta", 14)} Sin correo</span>`], ["Activo", (d) => act(d.Activo)]],
       form: (d = {}) => `<div class="rejilla-2">
         <label class="campo"><span>Código <i>*</i></span><input name="Codigo" value="${esc(d.Codigo)}"></label>
         <label class="campo"><span>Tipo</span><select name="Tipo">${opc(ESQUEMA.catalogos.TipoDeposito.map((t) => [t, t]), d.Tipo || "Depósito")}</select></label>
         <label class="campo span-2"><span>Nombre <i>*</i></span><input name="Title" value="${esc(d.Title)}"></label>
-        <label class="campo span-2"><span>Correos de notificación <i>*</i></span><textarea name="Correos" rows="2" placeholder="correo1@…; correo2@…">${esc(d.Correos)}</textarea><small>Uno o varios separados por punto y coma. Cambiarlo no altera los casos ya registrados.</small></label>
+        <label class="campo span-2"><span>Correos de notificación</span><textarea name="Correos" rows="2" placeholder="correo1@…; correo2@…">${esc(d.Correos)}</textarea><small>Uno o varios separados por punto y coma. Sin correo, el lugar solo admite «Solo registro». Tipo «Zona franca» exige FMM.</small></label>
         <label class="check"><input type="checkbox" name="Activo" ${d.Activo !== false ? "checked" : ""}> Activo</label></div>`,
       leer: (f) => ({ Codigo: f.Codigo.value.trim().toUpperCase(), Title: f.Title.value.trim(), Tipo: f.Tipo.value, Correos: f.Correos.value.trim(), Activo: f.Activo.checked }),
     },
@@ -36,7 +36,7 @@
       columnas: [["Código", (d) => `<code>${esc(d.Codigo)}</code>`], ["Nombre", (d) => `<b>${esc(d.Title)}</b>`], ["Correo", (d) => esc(d.Correo || "—")], ["Activo", (d) => act(d.Activo)]],
       form: (d = {}) => `<div class="rejilla-2">
         <label class="campo"><span>Código <i>*</i></span><input name="Codigo" value="${esc(d.Codigo)}"></label>
-        <label class="campo"><span>Correo</span><input name="Correo" value="${esc(d.Correo)}"></label>
+        <label class="campo"><span>Correo <i>*</i></span><input name="Correo" value="${esc(d.Correo)}"><small>Recibe copia de sus bloqueos y los avisos de coordinación.</small></label>
         <label class="campo span-2"><span>Nombre <i>*</i></span><input name="Title" value="${esc(d.Title)}"></label>
         <label class="check"><input type="checkbox" name="Activo" ${d.Activo !== false ? "checked" : ""}> Activo</label></div>`,
       leer: (f) => ({ Codigo: f.Codigo.value.trim().toUpperCase(), Title: f.Title.value.trim(), Correo: f.Correo.value.trim(), Activo: f.Activo.checked }),

@@ -1,89 +1,97 @@
 /* Pantallas Bloqueos (lista, scrBloqueos) y Detalle del caso (scrCaso). */
 (function () {
-  const { esc, ico, chip, fFecha, fFechaHora, hace } = UI;
-  const filtros = { texto: "", estado: "", dep: null, depo: "", mios: false };
+  const { esc, ico, chip, docTxt, fFecha, fFechaHora, hace } = UI;
+  const filtros = { texto: "", estado: "", dep: "", depo: "", mios: false, compartidos: false };
+  const esRadicado = (t) => /^(DSA|MIG)/i.test(t.trim());
+
+  /** Documento para mostrar en tablas: BL y/o FMM tal cual. */
+  const celdaDoc = (d) => (Reglas.tiene(d.Title) ? `<b>${docTxt(d.Title)}</b>` : `<span class="doc-vacio">sin BL</span>`) +
+    (Reglas.tiene(d.FMM) ? `<small class="bloque">FMM ${docTxt(d.FMM)}</small>` : "");
 
   // ------------------------------------------------------------------ lista
   App.vista("bloqueos", (cont) => {
     const s = Reglas.sesion;
-    if (filtros.dep === null) filtros.dep = ["Jefe", "Designado"].includes(s.Rol) ? s.DependenciaCodigo : "";
+    const mia = Reglas.miDependencia();
     const deps = Datos.todos("BQ_Dependencias").sort((a, b) => a.Title.localeCompare(b.Title));
     const depos = Datos.todos("BQ_Depositos").sort((a, b) => a.Title.localeCompare(b.Title));
+    const compartido = (casoId) => Reglas.docsCaso(casoId).some((d) => Reglas.VIGENTES.includes(d.Estado) && Reglas.coincidencias(d).some((o) => o.CasoId !== d.CasoId && o.DependenciaCodigo !== d.DependenciaCodigo && Reglas.VIGENTES.includes(o.Estado)));
 
     cont.innerHTML = `
-      ${App.cabecera("Bloqueos", "Casos registrados. Busque por radicado, BL, importador o NIT (por el inicio del texto, como en Power Apps).",
+      ${App.cabecera("Bloqueos", mia ? `Casos de <b>${esc(Reglas.dependencia(mia).Title)}</b>. Los de otras dependencias se ven desde el detalle cuando comparten un documento con los suyos.`
+        : "Casos de todas las dependencias. Busque por radicado, BL, FMM, razón social o NIT (por el inicio del texto, como en Power Apps).",
         `<button class="btn" id="exportar">${ico("descargar")} Exportar CSV</button>` + (Reglas.puede("registrar") ? `<a class="btn btn-primario" href="#/nuevo">${ico("nuevo")} Nuevo bloqueo</a>` : ""))}
       <div class="filtros tarjeta">
-        <label class="campo crece"><span>Buscar</span><input id="f-texto" type="search" value="${esc(filtros.texto)}" placeholder="BQ-2026-…, MSCU…, nombre del importador o NIT"></label>
+        <label class="campo crece"><span>Buscar</span><input id="f-texto" type="search" value="${esc(filtros.texto)}" placeholder="DSA2026…, MSCU…, FMM, razón social o NIT" spellcheck="false"></label>
         <label class="campo"><span>Estado</span><select id="f-estado"><option value="">Todos</option>${ESQUEMA.catalogos.EstadoCaso.map((e) => `<option ${filtros.estado === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>
-        <label class="campo"><span>Dependencia</span><select id="f-dep"><option value="">Todas</option>${deps.map((d) => `<option value="${d.Codigo}" ${filtros.dep === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
-        <label class="campo"><span>Puerto / depósito</span><select id="f-depo"><option value="">Todos</option>${depos.map((d) => `<option value="${d.Codigo}" ${filtros.depo === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
-        <label class="check"><input type="checkbox" id="f-mios" ${filtros.mios ? "checked" : ""}> Solo los que yo registré</label>
+        ${mia ? "" : `<label class="campo"><span>Dependencia</span><select id="f-dep"><option value="">Todas</option>${deps.map((d) => `<option value="${d.Codigo}" ${filtros.dep === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>`}
+        <label class="campo"><span>Lugar</span><select id="f-depo"><option value="">Todos</option>${depos.map((d) => `<option value="${d.Codigo}" ${filtros.depo === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
+        <div class="pila-check">
+          <label class="check"><input type="checkbox" id="f-mios" ${filtros.mios ? "checked" : ""}> Solo los que yo registré</label>
+          <label class="check"><input type="checkbox" id="f-comp" ${filtros.compartidos ? "checked" : ""}> Con otras dependencias</label>
+        </div>
       </div>
       <section class="tarjeta"><div id="res"></div></section>`;
 
     const $ = (q) => cont.querySelector(q);
-    function resultados() {
+    const dep = () => mia || filtros.dep;
+    function casos() {
       const t = filtros.texto.trim();
-      const tBL = Reglas.normBL(t), tTxt = Reglas.normTexto(t), tNit = Reglas.normNIT(t);
-      // Delegable en Power Apps: StartsWith sobre columnas indexadas de BQ_Documentos y BQ_Casos (ver 02_Pantallas.fx).
-      const idsPorDoc = t ? new Set(Datos.filtrar("BQ_Documentos", (d) => (tBL && d.BLNorm.startsWith(tBL)) || (tTxt && d.ImportadorNorm.startsWith(tTxt)) || (tNit && d.NIT.startsWith(tNit))).map((d) => d.CasoId)) : null;
       return Datos.filtrar("BQ_Casos", (c) =>
-        (!t || c.Title.toUpperCase().startsWith(t.toUpperCase()) || idsPorDoc.has(c.ID)) &&
+        (!t || c.Title.toUpperCase().startsWith(t.toUpperCase())) &&
         (!filtros.estado || c.Estado === filtros.estado) &&
-        (!filtros.dep || c.DependenciaCodigo === filtros.dep) &&
+        (!dep() || c.DependenciaCodigo === dep()) &&
         (!filtros.depo || c.DepositoCodigo === filtros.depo) &&
-        (!filtros.mios || c.RegistradoPorCorreo === s.Correo)).sort((a, b) => b.FechaRegistro.localeCompare(a.FechaRegistro));
+        (!filtros.mios || c.RegistradoPorCorreo === s.Correo))
+        .filter((c) => !filtros.compartidos || compartido(c.ID))
+        .sort((a, b) => b.FechaRegistro.localeCompare(a.FechaRegistro));
     }
-    /** Búsqueda por BL / NIT / importador: se muestra por DOCUMENTO (galería sobre BQ_Documentos), porque en SharePoint
-     *  «ID in colIds» no es delegable. Igual que en Power Apps (galGalDocs en scrBloqueos). */
-    function porDocumento() {
-      const t = filtros.texto.trim();
-      const tBL = Reglas.normBL(t), tTxt = Reglas.normTexto(t), tNit = Reglas.normNIT(t);
-      const mapa = { "Activo": ["Bloqueado", "Desbloqueo temporal"], "Cerrado": ["Desbloqueado"], "Pendiente aprobación": ["Pendiente aprobación"], "Rechazado": ["Rechazado"] };
-      return Datos.filtrar("BQ_Documentos", (d) =>
-        ((tBL && d.BLNorm.startsWith(tBL)) || (tTxt && d.ImportadorNorm.startsWith(tTxt)) || (tNit && d.NIT.startsWith(tNit))) &&
-        (!filtros.estado || mapa[filtros.estado].includes(d.Estado)) &&
-        (!filtros.dep || d.DependenciaCodigo === filtros.dep) && (!filtros.depo || d.DepositoCodigo === filtros.depo))
+    /** Búsqueda por BL / FMM / NIT / razón social: se muestra por DOCUMENTO (galería sobre BQ_Documentos), porque en
+     *  SharePoint «ID in colIds» no es delegable. Igual que en Power Apps (galDocsBusqueda en scrBloqueos). */
+    function documentos() {
+      const est = { "Vigente": Reglas.VIGENTES, "Cerrado": ["Desbloqueado", "Trasladado", "Movilización autorizada"] };
+      return Reglas.buscarDocumentos(filtros.texto).docs.filter((d) =>
+        (!filtros.estado || est[filtros.estado].includes(d.Estado)) &&
+        (!dep() || d.DependenciaCodigo === dep()) && (!filtros.depo || d.DepositoCodigo === filtros.depo))
         .filter((d) => !filtros.mios || (Datos.porId("BQ_Casos", d.CasoId) || {}).RegistradoPorCorreo === s.Correo)
         .sort((a, b) => (b.FechaBloqueo || b.Created).localeCompare(a.FechaBloqueo || a.Created));
     }
     function pintar() {
       const t = filtros.texto.trim();
-      if (t && !/^BQ-/i.test(t)) {
-        const docs = porDocumento();
-        $("#res").innerHTML = docs.length ? `<div class="tabla-meta">${docs.length} documento(s) que empiezan por «${esc(t)}» (BL, NIT o importador)</div><div class="tabla-cont"><table class="tabla clicable">
-          <thead><tr><th>BL</th><th>Importador</th><th>NIT</th><th>Radicado</th><th>Dependencia</th><th>Puerto / depósito</th><th>Estado</th></tr></thead>
-          <tbody>${docs.map((d) => `<tr data-href="#/caso/${d.CasoId}"><td><b>${esc(d.Title)}</b></td><td>${esc(d.Importador || "—")}</td><td>${esc(d.NIT || "—")}</td>
-            <td><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td><td>${esc(d.DependenciaNombre)}</td><td>${esc(d.DepositoNombre)}</td><td>${chip(Reglas.estadoEfectivo(d))}</td></tr>`).join("")}</tbody></table></div>`
-          : UI.vacio("buscar", "No hay documentos con esos filtros", "La búsqueda es por el inicio del BL, del NIT o del nombre del importador.");
-        $("#res").querySelectorAll("tr[data-href]").forEach((tr) => tr.onclick = (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.href; });
-        return;
+      if (t && !esRadicado(t)) {
+        const docs = documentos();
+        $("#res").innerHTML = docs.length ? `<div class="tabla-meta">${docs.length} documento(s) para «${esc(t)}» (BL, FMM, NIT o razón social)</div><div class="tabla-cont"><table class="tabla clicable">
+          <thead><tr><th>Documento</th><th>Importador</th><th>NIT</th><th>Radicado</th>${mia ? "" : "<th>Dependencia</th>"}<th>Lugar</th><th>Estado</th></tr></thead>
+          <tbody>${docs.map((d) => `<tr data-href="#/caso/${d.CasoId}"><td>${celdaDoc(d)}</td><td>${esc(d.Importador || "—")}</td><td>${esc(d.NIT || "—")}</td>
+            <td class="nowrap"><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td>${mia ? "" : `<td>${esc(d.DependenciaNombre)}</td>`}<td>${esc(d.DepositoNombre)}</td><td>${chip(Reglas.estadoEfectivo(d))}</td></tr>`).join("")}</tbody></table></div>`
+          : UI.vacio("buscar", "No hay documentos con esos filtros", mia ? "Solo se buscan los documentos de su dependencia. Para ver si otra dependencia lo bloqueó, use Trazabilidad." : "La búsqueda es por el inicio del BL, FMM, NIT o razón social.");
+      } else {
+        const lista = casos();
+        $("#res").innerHTML = lista.length ? `<div class="tabla-meta">${lista.length} caso(s)</div><div class="tabla-cont"><table class="tabla clicable">
+          <thead><tr><th>Radicado</th><th>Fecha</th>${mia ? "" : "<th>Dependencia</th>"}<th>Lugar</th><th>Documentos</th><th>Comunicación</th><th>Estado</th></tr></thead>
+          <tbody>${lista.map((c) => `<tr data-href="#/caso/${c.ID}">
+            <td class="nowrap"><a href="#/caso/${c.ID}"><b>${esc(c.Title)}</b></a>${c.Origen !== "Registro" ? `<small class="bloque">${esc(c.Origen)}</small>` : ""}</td>
+            <td>${fFecha(c.FechaRegistro)}<small class="bloque">${esc(c.RegistradoPorNombre)}</small></td>
+            ${mia ? "" : `<td>${esc(c.DependenciaNombre)}</td>`}<td>${esc(c.DepositoNombre)}</td>
+            <td><span class="trunc doc" title="${esc(c.ResumenDocumentos)}">${c.CantidadDocumentos > 1 ? `<b>${c.CantidadDocumentos}</b> · ` : ""}${esc(c.ResumenDocumentos)}</span>${compartido(c.ID) ? ` <span class="etq etq-aviso">otras dependencias</span>` : ""}</td>
+            <td><small>${c.CorreoDestino ? "Correo" : c.OficioRemision ? "Oficio " + esc(c.OficioRemision) : "Sin correo"}</small></td>
+            <td>${chip(c.Estado)}</td></tr>`).join("")}</tbody></table></div>`
+          : UI.vacio("buscar", "No hay casos con esos filtros", "Pruebe con menos filtros o busque el documento en Trazabilidad.");
       }
-      const lista = resultados();
-      $("#res").innerHTML = lista.length ? `<div class="tabla-meta">${lista.length} caso(s)</div><div class="tabla-cont"><table class="tabla clicable">
-        <thead><tr><th>Radicado</th><th>Fecha</th><th>Dependencia</th><th>Puerto / depósito</th><th>Documentos</th><th>Modo</th><th>Estado</th><th>Notificación</th></tr></thead>
-        <tbody>${lista.map((c) => `<tr data-href="#/caso/${c.ID}">
-          <td><a href="#/caso/${c.ID}"><b>${esc(c.Title)}</b></a>${c.LoteId ? ` <span class="etq">lote</span>` : ""}${c.Migrado ? ` <span class="etq">migrado</span>` : ""}</td>
-          <td>${fFecha(c.FechaRegistro)}<small class="bloque">${esc(c.RegistradoPorNombre)}</small></td>
-          <td>${esc(c.DependenciaNombre)}</td><td>${esc(c.DepositoNombre)}</td>
-          <td><span class="trunc" title="${esc(c.ResumenDocumentos)}">${c.CantidadDocumentos > 1 ? `<b>${c.CantidadDocumentos}</b> · ` : ""}${esc(c.ResumenDocumentos)}</span></td>
-          <td>${chip(c.Modo)}</td><td>${chip(c.Estado)}</td><td>${chip(c.EstadoNotificacion)}</td></tr>`).join("")}</tbody></table></div>`
-        : UI.vacio("buscar", "No hay casos con esos filtros", "Pruebe con menos filtros o busque el BL en Trazabilidad.");
       $("#res").querySelectorAll("tr[data-href]").forEach((tr) => tr.onclick = (e) => { if (!e.target.closest("a")) location.hash = tr.dataset.href; });
     }
     let tm;
     $("#f-texto").oninput = (e) => { filtros.texto = e.target.value; clearTimeout(tm); tm = setTimeout(pintar, 200); };
     $("#f-estado").onchange = (e) => { filtros.estado = e.target.value; pintar(); };
-    $("#f-dep").onchange = (e) => { filtros.dep = e.target.value; pintar(); };
+    if ($("#f-dep")) $("#f-dep").onchange = (e) => { filtros.dep = e.target.value; pintar(); };
     $("#f-depo").onchange = (e) => { filtros.depo = e.target.value; pintar(); };
     $("#f-mios").onchange = (e) => { filtros.mios = e.target.checked; pintar(); };
+    $("#f-comp").onchange = (e) => { filtros.compartidos = e.target.checked; pintar(); };
     $("#exportar").onclick = () => {
-      const ids = new Set(resultados().map((c) => c.ID));
+      const ids = new Set(casos().map((c) => c.ID));
       const docs = Datos.filtrar("BQ_Documentos", (d) => ids.has(d.CasoId));
-      const cab = ["Radicado", "BL", "Importador", "NIT", "Dependencia", "Deposito", "Estado", "FechaBloqueo", "FechaDesbloqueo", "DesbloqueoTemporalHasta"];
+      const cab = ["Radicado", "BL", "FMM", "Importador", "NIT", "Dependencia", "Lugar", "Estado", "FechaBloqueo", "FechaDesbloqueo", "DesbloqueoTemporalHasta"];
       const q = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
-      const csv = [cab.join(";")].concat(docs.map((d) => [d.Radicado, d.Title, d.Importador, d.NIT, d.DependenciaNombre, d.DepositoNombre, d.Estado, (d.FechaBloqueo || "").slice(0, 10), (d.FechaDesbloqueo || "").slice(0, 10), d.DesbloqueoTemporalHasta].map(q).join(";")));
+      const csv = [cab.join(";")].concat(docs.map((d) => [d.Radicado, d.Title, d.FMM, d.Importador, d.NIT, d.DependenciaNombre, d.DepositoNombre, d.Estado, (d.FechaBloqueo || "").slice(0, 10), (d.FechaDesbloqueo || "").slice(0, 10), d.DesbloqueoTemporalHasta].map(q).join(";")));
       UI.descargar(`bloqueos_${Reglas.hoy()}.csv`, "﻿" + csv.join("\n"));
     };
     pintar();
@@ -93,42 +101,51 @@
   App.vista("caso", (cont, id) => {
     const caso = Datos.porId("BQ_Casos", id);
     if (!caso) { cont.innerHTML = UI.vacio("buscar", "Caso no encontrado", `<a href="#/bloqueos">Volver a Bloqueos</a>`); return; }
-    const docs = Datos.filtrar("BQ_Documentos", (d) => d.CasoId === caso.ID);
+    if (!Reglas.puedeVerCaso(caso)) { cont.innerHTML = UI.vacio("candado", "Este caso es de otra dependencia", "Solo se ve cuando comparte algún documento con los bloqueos de su dependencia."); return; }
+    const docs = Reglas.docsCaso(caso.ID);
     const hist = Datos.filtrar("BQ_Historial", (h) => h.CasoId === caso.ID).sort((a, b) => b.Fecha.localeCompare(a.Fecha) || b.ID - a.ID);
-    const correos = Datos.filtrar("BQ_Correos", (c) => c.CasoId === caso.ID).sort((a, b) => b.Fecha.localeCompare(a.Fecha));
-    const puedeDesb = Reglas.puede("desbloquear", caso) && caso.Estado === "Activo";
-    const puedeAprob = Reglas.puede("aprobar", caso) && caso.Estado === "Pendiente aprobación";
-    const puedeReint = caso.EstadoNotificacion === "Error" && Reglas.puede("reintentar", caso) && caso.Estado === "Activo";
+    const correos = Datos.filtrar("BQ_Correos", (c) => c.CasoId === caso.ID).sort((a, b) => b.Fecha.localeCompare(a.Fecha) || b.ID - a.ID);
+    const gestiona = Reglas.puede("gestionar", caso) && caso.Estado === "Vigente";
+    const ajeno = Reglas.miDependencia() && caso.DependenciaCodigo !== Reglas.miDependencia();
+    const conImp = docs.some((d) => Reglas.tiene(d.Importador) || Reglas.tiene(d.NIT));
 
-    const otras = (d) => Reglas.trazabilidad(d.BLNorm).filter((o) => o.CasoId !== caso.ID && Reglas.ACTIVOS.includes(o.Estado));
+    /** Otras dependencias con el mismo documento vigente (en cualquier lugar). */
+    const otras = (d) => Reglas.coincidencias(d).filter((o) => o.CasoId !== caso.ID && o.DependenciaCodigo !== caso.DependenciaCodigo && Reglas.VIGENTES.includes(o.Estado));
+    const enlaceCaso = (o) => Reglas.puedeVerCaso(Datos.porId("BQ_Casos", o.CasoId)) ? `<a href="#/caso/${o.CasoId}">${esc(o.Radicado)}</a>` : esc(o.Radicado);
+    const estadoDoc = (d) => {
+      const ef = Reglas.estadoEfectivo(d);
+      let x = chip(ef);
+      if (d.Estado === "Desbloqueo temporal") x += `<small class="bloque">hasta ${fFecha(d.DesbloqueoTemporalHasta)}</small>`;
+      if (["Desbloqueado", "Trasladado", "Movilización autorizada"].includes(d.Estado)) x += `<small class="bloque">${fFecha(d.FechaDesbloqueo)}</small>`;
+      if (d.CasoDestinoId) x += `<small class="bloque">→ <a href="#/caso/${d.CasoDestinoId}">${esc(d.CasoDestinoRadicado)}</a></small>`;
+      if (ef === "En espera") x += `<small class="bloque c-aviso">Falta: ${esc(Reglas.retenedores(d).map((o) => o.DependenciaNombre).join(", ") || "—")}</small>`;
+      if (d.Estado === "Desbloqueo temporal" && gestiona) x += `<button class="btn-texto btn-sm" data-restablecer="${d.ID}">Restablecer bloqueo</button>`;
+      return x;
+    };
 
     cont.innerHTML = `
       <a class="volver" href="#/bloqueos">${ico("atras", 16)} Bloqueos</a>
-      ${App.cabecera(`${esc(caso.Title)} ${chip(caso.Estado)}`, `${esc(caso.DependenciaNombre)} → ${esc(caso.DepositoNombre)} · registrado ${fFechaHora(caso.FechaRegistro)} por ${esc(caso.RegistradoPorNombre)}`,
-        (puedeReint ? `<button class="btn" id="reintentar">${ico("reintentar")} Reintentar notificación</button>` : "") +
-        (puedeAprob ? `<button class="btn btn-peligro-sec" id="rechazar">${ico("cerrar")} Rechazar</button><button class="btn btn-primario" id="aprobar">${ico("aprobar")} Aprobar y notificar</button>` : ""))}
-      ${caso.Estado === "Pendiente aprobación" ? `<div class="aviso aviso-alerta">${ico("aprobar")}<div>Pendiente de aprobación del jefe de ${esc(caso.DependenciaNombre)}. Aún no se ha notificado al depósito.</div></div>` : ""}
-      ${caso.Estado === "Rechazado" ? `<div class="aviso aviso-error">${ico("cerrar")}<div><b>Rechazado</b> por ${esc(Reglas.nombreDe(caso.AprobadorCorreo))} el ${fFecha(caso.FechaAprobacion)}: ${esc(caso.MotivoRechazo)}</div></div>` : ""}
-      ${caso.EstadoNotificacion === "Error" ? `<div class="aviso aviso-error">${ico("correo")}<div>La notificación falló: el depósito no tenía correo configurado. Corrija el catálogo (Administración → Depósitos) y reintente.</div></div>` : ""}
+      ${App.cabecera(`${esc(caso.Title)} ${chip(caso.Estado)}`, `${esc(caso.DependenciaNombre)} → ${esc(caso.DepositoNombre)} · registrado ${fFechaHora(caso.FechaRegistro)} por ${esc(caso.RegistradoPorNombre)}`)}
+      ${ajeno ? `<div class="banda">${ico("traza", 18)}<div>Caso de <b>${esc(caso.DependenciaNombre)}</b>. Lo ve porque comparte documentos con su dependencia. Solo lectura.</div></div>` : ""}
+      ${caso.CasoOrigenId ? `<div class="banda">${ico(caso.Origen === "Movilización" ? "camion" : "traslado", 18)}<div><b>${esc(caso.Origen)}</b> desde <a href="#/caso/${caso.CasoOrigenId}">${esc(caso.CasoOrigenRadicado)}</a>.</div></div>` : ""}
       <div class="detalle">
         <div class="pila">
           <section class="tarjeta">
-            <div class="tarjeta-cab"><h2>Documentos (${docs.length})</h2>
-              ${puedeDesb ? `<div class="paso-acc"><button class="btn btn-sm" id="d-temp" disabled>${ico("reloj", 16)} Desbloqueo temporal</button><button class="btn btn-sm btn-primario" id="d-total" disabled>${ico("abierto", 16)} Desbloquear</button></div>` : ""}</div>
+            <div class="tarjeta-cab"><h2>Documentos (${docs.length})</h2></div>
+            ${gestiona ? `<div class="acciones-doc mb">
+              <button class="btn btn-sm btn-primario" data-acc="total" disabled>${ico("abierto", 16)} Desbloquear</button>
+              <button class="btn btn-sm" data-acc="temporal" disabled>${ico("reloj", 16)} Desbloqueo temporal</button>
+              <button class="btn btn-sm" data-acc="traslado" disabled>${ico("traslado", 16)} Trasladar competencia</button>
+              <button class="btn btn-sm" data-acc="movilizar" disabled>${ico("camion", 16)} Autorizar movilización</button></div>` : ""}
             <div class="tabla-cont"><table class="tabla">
-              <thead><tr>${puedeDesb ? `<th style="width:36px"><input type="checkbox" id="todos" aria-label="Seleccionar todos"></th>` : ""}<th>BL</th><th>Importador</th><th>NIT</th><th>Estado</th><th>Otras dependencias</th></tr></thead>
+              <thead><tr>${gestiona ? `<th style="width:36px"><input type="checkbox" id="todos" aria-label="Seleccionar todos"></th>` : ""}<th>Documento</th>${conImp ? "<th>Importador</th><th>NIT</th>" : ""}<th>Estado</th><th>Otras dependencias</th></tr></thead>
               <tbody>${docs.map((d) => {
-                const ef = Reglas.estadoEfectivo(d);
                 const o = otras(d);
-                const sel = ["Bloqueado", "Desbloqueo temporal"].includes(d.Estado);
-                return `<tr>${puedeDesb ? `<td>${sel ? `<input type="checkbox" class="sel" value="${d.ID}" aria-label="Seleccionar ${esc(d.Title)}">` : ""}</td>` : ""}
-                  <td><a href="#/trazabilidad/${encodeURIComponent(d.BLNorm)}"><b>${esc(d.Title)}</b></a>${d.FMM ? `<small class="bloque">FMM ${esc(d.FMM)}</small>` : ""}${d.Observacion ? `<small class="bloque">${esc(d.Observacion)}</small>` : ""}</td>
-                  <td>${esc(d.Importador || "—")}</td><td>${esc(d.NIT || "—")}</td>
-                  <td>${chip(ef)}
-                    ${d.Estado === "Desbloqueo temporal" ? `<small class="bloque">hasta ${fFecha(d.DesbloqueoTemporalHasta)}</small>` : ""}
-                    ${d.Estado === "Desbloqueado" ? `<small class="bloque">${fFecha(d.FechaDesbloqueo)}</small>` : ""}
-                    ${d.Estado === "Desbloqueo temporal" && puedeDesb ? `<button class="btn-texto btn-sm" data-restablecer="${d.ID}">Restablecer bloqueo</button>` : ""}</td>
-                  <td>${o.length ? o.map((x) => `<span class="etq etq-aviso" title="${esc(x.Radicado)} · ${esc(x.Estado)}">${esc(x.DependenciaNombre)}</span>`).join(" ") : "<small>—</small>"}</td></tr>`;
+                return `<tr>${gestiona ? `<td>${Reglas.VIGENTES.includes(d.Estado) ? `<input type="checkbox" class="sel" value="${d.ID}" aria-label="Seleccionar ${esc(Reglas.etiqueta(d))}">` : ""}</td>` : ""}
+                  <td>${celdaDoc(d)}${d.Observacion ? `<small class="bloque">${esc(d.Observacion)}</small>` : ""}</td>
+                  ${conImp ? `<td>${esc(d.Importador || "—")}</td><td>${esc(d.NIT || "—")}</td>` : ""}
+                  <td>${estadoDoc(d)}</td>
+                  <td>${o.length ? `<div class="otras-dep">${o.map((x) => `<span><span class="etq etq-aviso">${esc(x.DependenciaNombre)}</span> ${enlaceCaso(x)}${x.DepositoCodigo !== caso.DepositoCodigo ? ` <small>(${esc(x.DepositoNombre)})</small>` : ""}</span>`).join("")}</div>` : "<small>—</small>"}</td></tr>`;
               }).join("")}</tbody></table></div>
           </section>
           <section class="tarjeta">
@@ -140,13 +157,10 @@
           <section class="tarjeta">
             <h2>Datos del caso</h2>
             <dl class="dl">
-              <dt>Modo</dt><dd>${chip(caso.Modo)}</dd>
-              <dt>Notificación</dt><dd>${chip(caso.EstadoNotificacion)} ${caso.FechaNotificacion ? `<small>${fFechaHora(caso.FechaNotificacion)}</small>` : ""}</dd>
-              <dt>Correo del depósito</dt><dd>${esc(caso.CorreoDestino || "—")}</dd>
-              ${caso.OficioRemision ? `<dt>Oficio de remisión</dt><dd>${esc(caso.OficioRemision)}</dd>` : ""}
+              <dt>Comunicación al lugar</dt><dd>${caso.CorreoDestino ? `${ico("correo", 14)} Correo desde el buzón a ${esc(caso.CorreoDestino)}` : `Solo registro${caso.OficioRemision ? ` · oficio <b>${esc(caso.OficioRemision)}</b>` : ""}`}</dd>
+              ${caso.OficioRemision && caso.CorreoDestino ? `<dt>Oficio de remisión</dt><dd>${esc(caso.OficioRemision)}</dd>` : ""}
               ${(caso.Adjuntos || []).length ? `<dt>Adjuntos</dt><dd>${caso.Adjuntos.map((a) => `<span class="adj">${ico("archivo", 14)} ${esc(a.nombre)}</span>`).join("")}</dd>` : ""}
-              ${caso.AprobadorCorreo && caso.Estado !== "Rechazado" ? `<dt>Aprobado por</dt><dd>${esc(Reglas.nombreDe(caso.AprobadorCorreo))} <small>${fFechaHora(caso.FechaAprobacion)}</small></dd>` : ""}
-              ${caso.LoteId ? `<dt>Lote</dt><dd>${esc(caso.LoteId)}</dd>` : ""}
+              <dt>Origen</dt><dd>${esc(caso.Origen)}${caso.LoteId ? ` · ${esc(caso.LoteId)}` : ""}</dd>
               <dt>Observaciones</dt><dd class="pre">${esc(caso.Observaciones || "—")}</dd>
             </dl>
           </section>
@@ -157,41 +171,70 @@
         </div>
       </div>`;
 
-    const $ = (q) => cont.querySelector(q);
     const recargar = () => App.render();
-    const ejecutar = (fn, ok) => { try { fn(); UI.toast(ok); recargar(); } catch (e) { if (!e.errores) throw e; UI.toast(e.errores.join(" "), "error"); } };
+    cont.querySelectorAll("[data-restablecer]").forEach((b) => b.onclick = () => {
+      try { Reglas.restablecerBloqueo(Number(b.dataset.restablecer)); UI.toast("Bloqueo restablecido."); recargar(); }
+      catch (e) { if (!e.errores) throw e; UI.toast(e.errores.join(" "), "error"); }
+    });
+    if (!gestiona) return;
+    const sel = () => Array.from(cont.querySelectorAll(".sel:checked")).map((x) => Number(x.value));
+    const act = () => cont.querySelectorAll("[data-acc]").forEach((b) => (b.disabled = !sel().length));
+    cont.querySelectorAll(".sel").forEach((c) => c.onchange = act);
+    cont.querySelector("#todos").onchange = (e) => { cont.querySelectorAll(".sel").forEach((c) => (c.checked = e.target.checked)); act(); };
+    const opciones = (lista, valor) => lista.map((x) => `<option value="${x.Codigo}" ${x.Codigo === valor ? "selected" : ""}>${esc(x.Title)}${x.Tipo ? ` (${esc(x.Tipo)})` : ""}</option>`).join("");
 
-    if (puedeAprob) {
-      $("#aprobar").onclick = () => ejecutar(() => Reglas.aprobar(caso.ID), "Caso aprobado" + (caso.Modo === "Notificar" ? " y notificado al depósito." : "."));
-      $("#rechazar").onclick = () => dialogoRechazo(caso).then((ok) => ok && recargar());
-    }
-    if (puedeReint) $("#reintentar").onclick = () => ejecutar(() => Reglas.reintentarNotificacion(caso.ID), "Notificación reenviada.");
-    cont.querySelectorAll("[data-restablecer]").forEach((b) => b.onclick = () => ejecutar(() => Reglas.restablecerBloqueo(Number(b.dataset.restablecer)), "Bloqueo restablecido."));
-    if (puedeDesb) {
-      const sel = () => Array.from(cont.querySelectorAll(".sel:checked")).map((x) => Number(x.value));
-      const act = () => { const n = sel().length; $("#d-total").disabled = $("#d-temp").disabled = !n; };
-      cont.querySelectorAll(".sel").forEach((c) => c.onchange = act);
-      $("#todos").onchange = (e) => { cont.querySelectorAll(".sel").forEach((c) => (c.checked = e.target.checked)); act(); };
-      const dlg = (tipo) => UI.modal({
-        titulo: tipo === "total" ? "Desbloquear documentos" : "Desbloqueo temporal",
-        cuerpo: `<p>${sel().length} documento(s) seleccionados.${caso.Modo === "Notificar" ? " Se enviará el correo al depósito con copia al buzón." : ""}</p>
-          ${tipo === "temporal" ? `<label class="campo"><span>Hasta <i>*</i></span><input type="date" name="hasta" min="${Reglas.hoy()}" value="${Reglas.hoy(3)}"></label>` : ""}
-          <label class="campo"><span>Motivo / soporte <i>*</i></span><textarea name="motivo" rows="3" placeholder="Ej. oficio, resultado de la inspección…"></textarea></label>`,
-        acciones: [{ texto: "Cancelar", valor: null }, {
-          texto: tipo === "total" ? "Desbloquear" : "Aplicar desbloqueo temporal", tipo: "primario", valor: "ok",
-          antes: (f) => Reglas.desbloquear(sel(), { tipo, hasta: f.hasta ? f.hasta.value : "", motivo: f.motivo.value }),
-        }],
-      }).then((r) => { if (r.valor) { UI.toast("Desbloqueo registrado."); recargar(); } });
-      $("#d-total").onclick = () => dlg("total");
-      $("#d-temp").onclick = () => dlg("temporal");
-    }
+    const dialogos = {
+      total: () => {
+        const ret = sel().map((i) => Datos.porId("BQ_Documentos", i)).map((d) => ({ d, r: Reglas.retenedores(d) })).filter((x) => x.r.length);
+        return UI.modal({
+          titulo: "Desbloquear documentos",
+          cuerpo: `<p>${sel().length} documento(s) seleccionados.</p>
+            ${ret.length ? `<div class="aviso aviso-alerta">${ico("traza")}<div>${ret.map(({ d, r }) => `<b>${esc(Reglas.etiqueta(d))}</b> sigue bloqueado por ${esc(r.map((o) => o.DependenciaNombre).join(", "))}.`).join("<br>")}
+              <br>Para esos documentos <b>no se avisa al lugar</b>: se le informa a esa(s) dependencia(s) que falta su desbloqueo.</div></div>`
+              : `<p>Se enviará el correo de desbloqueo al lugar con copia a su dependencia.</p>`}
+            <label class="campo"><span>Motivo / soporte <i>*</i></span><textarea name="motivo" rows="3" placeholder="Ej. oficio, resultado de la inspección…"></textarea></label>`,
+          acciones: [{ texto: "Cancelar", valor: null }, { texto: "Desbloquear", tipo: "primario", valor: "ok", antes: (f) => { dialogos.res = Reglas.desbloquear(sel(), { tipo: "total", motivo: f.motivo.value }); } }],
+        }).then((r) => {
+          if (!r.valor) return;
+          const x = dialogos.res;
+          UI.toast(x.espera.length ? `Desbloqueado. ${x.liberados.length ? x.liberados.length + " notificado(s) al lugar; " : ""}${x.espera.length} en espera de otras dependencias.` : "Desbloqueado y notificado al lugar.");
+          recargar();
+        });
+      },
+      temporal: () => UI.modal({
+        titulo: "Desbloqueo temporal",
+        cuerpo: `<p>${sel().length} documento(s) seleccionados. Se notificará al lugar.</p>
+          <label class="campo"><span>Hasta <i>*</i></span><input type="date" name="hasta" min="${Reglas.hoy()}" value="${Reglas.hoy(3)}"></label>
+          <label class="campo"><span>Motivo / soporte <i>*</i></span><textarea name="motivo" rows="3"></textarea></label>`,
+        acciones: [{ texto: "Cancelar", valor: null }, { texto: "Aplicar desbloqueo temporal", tipo: "primario", valor: "ok", antes: (f) => Reglas.desbloquear(sel(), { tipo: "temporal", hasta: f.hasta.value, motivo: f.motivo.value }) }],
+      }).then((r) => { if (r.valor) { UI.toast("Desbloqueo temporal registrado."); recargar(); } }),
+      traslado: () => UI.modal({
+        titulo: "Trasladar competencia",
+        cuerpo: `<p>${sel().length} documento(s) pasan a otra dependencia, que los gestionará desde ahora con un radicado nuevo. <b>El bloqueo sigue vigente</b> y al lugar no se le envía nada.</p>
+          <label class="campo"><span>Dependencia que asume <i>*</i></span><select name="dep"><option value="">Seleccione…</option>${opciones(Datos.filtrar("BQ_Dependencias", (d) => d.Activo && d.Codigo !== caso.DependenciaCodigo).sort((a, b) => a.Title.localeCompare(b.Title)))}</select></label>
+          <label class="campo"><span>Motivo <i>*</i></span><textarea name="motivo" rows="3" placeholder="Ej. se surtió la nacionalización; compete a Acciones de Control."></textarea></label>`,
+        acciones: [{ texto: "Cancelar", valor: null }, { texto: "Trasladar", tipo: "primario", valor: "ok", antes: (f) => { dialogos.res = Reglas.trasladarCompetencia(caso.ID, sel(), { DependenciaDestino: f.dep.value, motivo: f.motivo.value }); } }],
+      }).then((r) => { if (r.valor) { UI.toast(`Competencia trasladada: ${dialogos.res.Title} · ${dialogos.res.DependenciaNombre}.`); recargar(); } }),
+      movilizar: () => {
+        const ds = sel().map((i) => Datos.porId("BQ_Documentos", i));
+        return UI.modal({
+          titulo: "Autorizar movilización", ancho: 640,
+          cuerpo: `<p>La mercancía podrá salir de <b>${esc(caso.DepositoNombre)}</b> <b>solo hacia el destino</b> que indique, donde se vuelve a bloquear al llegar.
+            Se envía un correo al lugar actual (autoriza la salida) y otro al destino (bloquear al arribo).</p>
+            <div class="rejilla-2">
+              <label class="campo"><span>Destino <i>*</i></span><select name="destino"><option value="">Seleccione…</option>${opciones(Reglas.depositosActivos().filter((d) => d.Codigo !== caso.DepositoCodigo))}</select></label>
+              <label class="campo"><span>Dependencia responsable en destino</span><select name="dep">${opciones(Datos.filtrar("BQ_Dependencias", (d) => d.Activo).sort((a, b) => a.Title.localeCompare(b.Title)), caso.DependenciaCodigo)}</select></label>
+            </div>
+            <fieldset class="campo"><span>FMM de ingreso <small>(obligatorio si el destino es zona franca)</small></span>
+              <div class="lista-fmm">${ds.map((d) => `<span>${docTxt(Reglas.etiqueta(d))}</span><input name="fmm-${d.ID}" value="${esc(d.FMM)}" placeholder="FMM" aria-label="FMM de ${esc(Reglas.etiqueta(d))}" spellcheck="false">`).join("")}</div></fieldset>
+            <label class="campo"><span>Motivo / soporte <i>*</i></span><textarea name="motivo" rows="3"></textarea></label>`,
+          acciones: [{ texto: "Cancelar", valor: null }, { texto: "Autorizar y notificar", tipo: "primario", valor: "ok", antes: (f) => {
+            const FMM = {}; ds.forEach((d) => { FMM[d.ID] = f[`fmm-${d.ID}`].value; });
+            dialogos.res = Reglas.autorizarMovilizacion(caso.ID, sel(), { DepositoDestino: f.destino.value, DependenciaDestino: f.dep.value, FMM, motivo: f.motivo.value });
+          } }],
+        }).then((r) => { if (r.valor) { UI.toast(`Movilización autorizada. Bloqueo al arribo: ${dialogos.res.Title}.`); recargar(); } });
+      },
+    };
+    cont.querySelectorAll("[data-acc]").forEach((b) => b.onclick = () => dialogos[b.dataset.acc]());
   });
-
-  /** Diálogo de rechazo, reutilizado en Aprobaciones. */
-  window.dialogoRechazo = (caso) => UI.modal({
-    titulo: `Rechazar ${caso.Title}`,
-    cuerpo: `<p>El funcionario recibirá un correo con el motivo. No se notificará al depósito.</p>
-      <label class="campo"><span>Motivo del rechazo <i>*</i></span><textarea name="motivo" rows="3"></textarea></label>`,
-    acciones: [{ texto: "Cancelar", valor: null }, { texto: "Rechazar", tipo: "peligro", valor: "ok", antes: (f) => Reglas.rechazar(caso.ID, f.motivo.value) }],
-  }).then((r) => { if (r.valor) UI.toast("Caso rechazado."); return !!r.valor; });
 })();

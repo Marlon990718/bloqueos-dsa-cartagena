@@ -33,6 +33,8 @@
     reintentar: "M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5",
     edificio: "M4 21V5l8-2v18M12 21V9l8 2v10M7 8h2M7 12h2M7 16h2M15 13h2M15 17h2",
     capas: "M12 3 3 8l9 5 9-5zM3 13l9 5 9-5",
+    traslado: "M4 8h13l-3-3M20 16H7l3 3",
+    camion: "M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   };
   const ico = (n, t = 18) => `<svg class="ico" width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n] || P.info}"/></svg>`;
 
@@ -59,12 +61,13 @@
   }
 
   const COLOR = {
-    "Bloqueado": "rojo", "Activo": "rojo", "Pendiente aprobación": "ambar", "Pendiente": "ambar", "Desbloqueo temporal": "morado",
-    "Temporal vencido": "naranja", "Desbloqueado": "verde", "Cerrado": "verde", "Rechazado": "gris", "Enviada": "azul",
-    "No aplica": "gris", "Error": "naranja", "Notificar": "azul", "Solo registro": "gris",
+    "Bloqueado": "rojo", "Vigente": "rojo", "Desbloqueo temporal": "morado", "Temporal vencido": "naranja",
+    "Desbloqueado": "verde", "Cerrado": "verde", "En espera": "ambar", "Trasladado": "azul", "Movilización autorizada": "azul",
   };
   const chip = (txt, extra = "") => `<span class="chip chip-${COLOR[txt] || "gris"} ${extra}">${esc(txt)}</span>`;
-  const iniciales = (n) => String(n || "?").split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  /** BL / FMM tal como se digitaron: se respetan espacios internos y finales (white-space: pre-wrap). */
+  const docTxt = (t) => `<span class="doc">${esc(t)}</span>`;
+  const iniciales = (n) => String(n || "?").split(/\s+/).map((p) => p.replace(/[^\p{L}]/gu, "")).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 
   function toast(msg, tipo = "ok") {
     let cont = document.getElementById("toasts");
@@ -125,5 +128,5 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
-  window.UI = { esc, ico, fFecha, fFechaHora, hace, chip, iniciales, toast, modal, mostrarErrores, vacio, descargar };
+  window.UI = { esc, ico, fFecha, fFechaHora, hace, chip, docTxt, iniciales, toast, modal, mostrarErrores, vacio, descargar };
 })();
