@@ -1,7 +1,7 @@
 /* GENERADO por herramientas/generar_artefactos.py desde modelo/esquema.json — no editar a mano. */
 window.ESQUEMA = {
  "$comentario": "FUENTE ÚNICA del modelo de datos de Bloqueos DSA Cartagena v2. Si cambia algo aquí, ejecutar: python -X utf8 herramientas/generar_artefactos.py",
- "version": "2.1.0-propuesta",
+ "version": "2.1.1-propuesta",
  "sitio": "https://<inquilino>.sharepoint.com/sites/<sitio>",
  "parametros": {
   "BuzonBloqueos": "bloqueos.cartagena@ejemplo.test",

@@ -16,7 +16,8 @@ lo suyo, coordinación entre dependencias, traslado de competencia y movilizaci�
 | **Carlos (Carga)** | Registrar, desbloquear, trasladar competencia y movilizar casos de Carga. |
 | **Zoe (Zona Franca)** | Bloqueos con FMM en zona franca; desbloqueo «en espera». |
 | **Andrés (Acciones de Control)** | Recibe el caso trasladado por Carga. |
-| **Sara (SCI Despacho)** | Último desbloqueo de un documento compartido. |
+| **Sara (CSI)** | Último desbloqueo de un documento compartido. |
+| **Paula (Despacho DSA)** | Dependencia Despacho DSA Cartagena. |
 | **Iván (Importaciones)** | Ver que no aparecen los casos de otras dependencias. |
 | **Óscar Consulta** | Solo consultar todo. |
 | **Ana Admin** | Usuarios, lugares con correos, dependencias (con su correo). |
@@ -31,9 +32,9 @@ Para cambiar de usuario: abajo a la izquierda, **Cambiar de usuario**.
 3. **Coordinación** (Carlos): registra `MSCU7845120` en un lugar distinto al puerto donde ya lo tiene → antes de guardar avisa
    «Ya bloqueado por …» (en el mismo lugar no lo deja: su dependencia ya lo tiene allí).
    Después revisa **Correos enviados**: salen avisos [COORDINACIÓN] a ambas dependencias.
-4. **Desbloqueo con varias dependencias**: `MSCU7845120` en el mismo puerto lo tienen Carga, Zona Franca y SCI. Zona Franca ya lo
+4. **Desbloqueo con varias dependencias**: `MSCU7845120` en el mismo puerto lo tienen Carga, Zona Franca y CSI. Zona Franca ya lo
    desbloqueó («En espera»: el depósito no ha sido avisado). Entra como Carlos → Inicio muestra que falta su desbloqueo → desbloquéalo:
-   todavía **no** se avisa al depósito porque SCI lo retiene (le llega un aviso a SCI). Entra como **Sara (SCI)** y desbloquéalo:
+   todavía **no** se avisa al depósito porque CSI lo retiene (le llega un aviso a CSI). Entra como **Sara (CSI)** y desbloquéalo:
    ahora sí sale **un** correo al depósito con copia a las tres dependencias. Revísalo en **Correos enviados**.
 5. **Trasladar competencia** (Carlos): abre un caso vigente, marca documentos → **Trasladar competencia** → Acciones de Control.
    Entra como Andrés y verás el caso nuevo.

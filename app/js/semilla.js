@@ -7,7 +7,8 @@
     ["ZF", "GIT Zona Franca", "zonafranca@ejemplo.test"],
     ["RYC", "GIT Registro y Control", "registro.control@ejemplo.test"],
     ["DOPA", "Despacho DOPA", "dopa@ejemplo.test"],
-    ["SCI", "SCI Despacho DSA Cartagena", "sci.despacho@ejemplo.test"],
+    ["CSI", "CSI", "csi@ejemplo.test"],
+    ["DESP", "Despacho DSA Cartagena", "despacho.dsa@ejemplo.test"],
     ["AC", "GIT Acciones de Control", "acciones.control@ejemplo.test"],
   ];
   const DEPOSITOS = [
@@ -27,7 +28,8 @@
     ["Zoe (Zona Franca)", "zoe.zf@ejemplo.test", "Dependencia", "ZF"],
     ["Iván (Importaciones)", "ivan.impo@ejemplo.test", "Dependencia", "IMPO"],
     ["Raúl (Registro y Control)", "raul.ryc@ejemplo.test", "Dependencia", "RYC"],
-    ["Sara (SCI Despacho)", "sara.sci@ejemplo.test", "Dependencia", "SCI"],
+    ["Sara (CSI)", "sara.csi@ejemplo.test", "Dependencia", "CSI"],
+    ["Paula (Despacho DSA)", "paula.despacho@ejemplo.test", "Dependencia", "DESP"],
     ["Andrés (Acciones de Control)", "andres.ac@ejemplo.test", "Dependencia", "AC"],
     ["Óscar Consulta", "consulta@ejemplo.test", "Consulta", ""],
   ];
@@ -84,15 +86,15 @@
         Documentos: [doc("HLCUBO1234567", "Comercializadora del Caribe Ltda", "800987654"), doc("HLCUBO1234568", "Textiles Bolívar SAS", "901234567"), doc("HLCUBO1234569", "Textiles Bolívar SAS", "901234567")] });
       // Zona franca: el documento es el FMM (sin BL)
       const c7 = reg(10, ZOE, { DependenciaCodigo: "ZF", DepositoCodigo: "ZFLC", Documentos: [doc("", "Logística Bahía SAS", "901555444", "2026-004512")] });
-      reg(9, "sara.sci@ejemplo.test", { DependenciaCodigo: "SCI", DepositoCodigo: "SPRC", Notificar: false, OficioRemision: "1-48-201-0456",
-        Observaciones: "Correo enviado desde el buzón de SCI antes de la app.", Documentos: [doc("MSCU7845120")] });
+      reg(9, "sara.csi@ejemplo.test", { DependenciaCodigo: "CSI", DepositoCodigo: "SPRC", Notificar: false, OficioRemision: "1-48-201-0456",
+        Observaciones: "Correo enviado desde el buzón de CSI antes de la app.", Documentos: [doc("MSCU7845120")] });
       const d7 = Reglas.docsCaso(c7.ID)[0];
       hecho(8, ZOE, () => Reglas.desbloquear([d7.ID], { tipo: "temporal", hasta: Reglas.hoy(), motivo: "Permitir inspección física en zona." }));
       Datos.actualizar("BQ_Documentos", d7.ID, { DesbloqueoTemporalHasta: Reglas.hoy(-1) });
       // BL digitado con espacio: se guarda y se envía tal cual
       reg(7, "raul.ryc@ejemplo.test", { DependenciaCodigo: "RYC", DepositoCodigo: "D1045", Observaciones: "Control posterior.", Documentos: [doc("COSU 6200345", "Ferretería La Heroica SAS", "890123456")] });
       hecho(5, CARLOS, () => Reglas.trasladarCompetencia(c9.ID, docsDe(c9), { DependenciaDestino: "AC", motivo: "Se surtió la nacionalización de la mercancía; compete a Acciones de Control." }));
-      // Zona Franca desbloquea, pero Carga y SCI lo siguen bloqueando → no se avisa al puerto
+      // Zona Franca desbloquea, pero Carga y CSI lo siguen bloqueando → no se avisa al puerto
       hecho(4, ZOE, () => Reglas.desbloquear(docsDe(c2), { tipo: "total", motivo: "Se verificó el FMM de ingreso." }));
       hecho(3, CARLOS, () => Reglas.autorizarMovilizacion(c10.ID, docsDe(c10), { DepositoDestino: "ZFLC", FMM: { [docsDe(c10)[0]]: "2026-005120" }, motivo: "Ingreso a zona franca autorizado para inspección y control." }));
       // Lote masivo (un correo por depósito)

@@ -27,7 +27,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 EQ = json.loads((RAIZ / "herramientas" / "equivalencias.json").read_text(encoding="utf-8"))
 NOMBRES_DEP = {"CARGA": "GIT Carga", "IMPO": "GIT Importaciones", "ZF": "GIT Zona Franca", "RYC": "GIT Registro y Control",
-               "DOPA": "Despacho DOPA", "SCI": "SCI Despacho DSA Cartagena", "AC": "GIT Acciones de Control"}
+               "DOPA": "Despacho DOPA", "CSI": "CSI", "DESP": "Despacho DSA Cartagena", "AC": "GIT Acciones de Control"}
 
 # nombre para mostrar / interno → clave canónica
 ALIAS = {

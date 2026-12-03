@@ -30,7 +30,7 @@
 |---|---|---|---|
 | P2 | ¿«Solo registro» debe dejar constancia por correo? | No envía nada al lugar (sí avisos de coordinación si aplica). | Correo «Constancia de registro» al buzón. |
 | P5 | Desbloqueo temporal vencido | Alerta en Inicio y en el flujo diario; la dependencia restablece a mano. | Restablecer automáticamente y notificar al lugar. |
-| P7 | Lista final de dependencias, códigos y **correos** | 7 dependencias ficticias. | Administración → Dependencias. |
+| P7 | Lista final de dependencias, códigos y **correos** | 8 dependencias ficticias (CSI y Despacho DSA Cartagena son dependencias separadas desde el 2026-12-03). | Administración → Dependencias. |
 | P8 | Catálogo real de lugares con tipo y correos | Datos ficticios. | Cargar el catálogo real en `BQ_Depositos`. |
 | P9 | Valores reales de elección de `Lista_Bloqueos` | Supuestos en `herramientas/equivalencias.json`. | `migrar_datos.py` informa qué falta. |
 | P10 | Usuario en dos dependencias | Una dependencia por usuario. | Columna con varios códigos y filtros locales. |
