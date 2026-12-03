@@ -17,7 +17,7 @@ Segunda ronda de retroalimentación (2026-12-03). Se aplica sobre la v2.1 (`AJUS
 | Rol | Ve | Registra | Gestiona (desbloquear, trasladar, movilizar) | Catálogos |
 |---|---|---|---|---|
 | **División** | Sus casos (y los de otras divisiones en solo lectura si comparten documento) | Para su división | Los de su división | — |
-| **Director DSA CTG** | Todo | Para **cualquier** división (se le notifica a la división) | Todos | — |
+| **Director DSA CTG** | Todo | Para **cualquier** división (se le notifica a la división) | Todos (confirmado 2026-12-03) | — |
 | **Consulta** | Todo | — | — | — |
 | **Administrador** | Todo | Para cualquier división | Todos | Sí |
 

@@ -45,7 +45,6 @@ Para cambiar de usuario: abajo a la izquierda, **Cambiar de usuario**.
 
 ## Qué nos sirve saber
 
-- ¿Está bien que el Director también pueda desbloquear, trasladar y movilizar cualquier caso, o solo debe solicitar?
 - ¿Las tres divisiones y sus GIT son los correctos? ¿Control Carga tiene GIT?
 - ¿Está bien que el desbloqueo temporal y la movilización **no** se permitan mientras otra división retenga el documento?
 - Cualquier error que veas (si puedes, con una captura de pantalla).
