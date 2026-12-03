@@ -1,4 +1,4 @@
-# Bloqueos DSA Cartagena v2.1 — rediseño
+# Bloqueos DSA Cartagena v2.2 — rediseño
 
 Réplica funcional en HTML/CSS/JavaScript del rediseño de la app de bloqueos de la DSA Cartagena (una **imitación de Power Apps**),
 más todo lo necesario para construirla en **Power Apps + SharePoint + Power Automate** (solo conectores estándar) y migrar los datos de la app actual.
@@ -7,12 +7,12 @@ Qué hace:
 - Un caso admite **varios documentos**: BL (principal), **FMM** (obligatorio en zona franca) y, opcionales, razón social y NIT. «Pegar varios» desde Excel.
 - El BL se guarda **tal como se escribe** (guiones, espacios). Radicado consecutivo **`DSA2026000001`**, que reinicia cada año.
 - Al elegir el **puerto/depósito/zona franca** la app conoce su correo y **notifica** desde el buzón único; o **Solo registro** con oficio/adjunto.
-- **Roles**: Dependencia (uno por división/GIT, sin aprobaciones), Consulta y Admin. Cada dependencia ve **solo sus bloqueos**.
+- **Roles**: División (Control Carga, Operación Aduanera, Fiscalización y Liquidación Aduanera; el GIT es un dato interno), **Director DSA CTG** (solicita bloqueos a nombre de cualquier división, que recibe el aviso), Consulta y Admin. Cada división ve **solo sus bloqueos**.
 - **Coordinación entre dependencias**: aviso al bloquear un documento que otra ya tiene; el depósito solo recibe el desbloqueo cuando **todas** lo desbloquean.
 - **Traslado de competencia** entre dependencias y **movilización** a un destino específico con bloqueo al arribo.
 - **Carga masiva**: plantilla Excel → pegar → validar → un caso y un correo por lugar. Historial de auditoría y diseño responsivo.
 
-Cambios de la v2.1 frente a la primera versión: `docs/AJUSTES_v2.1.md`.
+Cambios frente a la primera versión: `docs/AJUSTES_v2.1.md` y `docs/AJUSTES_v2.2.md`.
 
 ## Abrir el prototipo
 
@@ -29,7 +29,7 @@ También: `app/index.html?usuario=carlos.carga`. Guía para quien prueba: `docs/
 | `powerapps/` | `01_App.fx`, `02_Pantallas.fx` (Power Fx), `03_Flujos.md` (5 flujos), scripts PnP de listas y migración, plantilla Excel. |
 | `herramientas/migrar_datos.py` + `equivalencias.json` | Convierte la exportación de `Lista_Bloqueos` en CSV para las listas nuevas, con informe. |
 | `docs/` | Guía de migración, ajustes v2.1, diccionario, análisis de la app actual, decisiones pendientes y capturas. |
-| `tests/probar.py` | 75 pruebas con Playwright + Edge que además generan `docs/capturas/`. |
+| `tests/probar.py` | 86 pruebas con Playwright + Edge que además generan `docs/capturas/`. |
 
 ## Comandos
 

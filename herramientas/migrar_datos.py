@@ -26,8 +26,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 EQ = json.loads((RAIZ / "herramientas" / "equivalencias.json").read_text(encoding="utf-8"))
-NOMBRES_DEP = {"CARGA": "GIT Carga", "IMPO": "GIT Importaciones", "ZF": "GIT Zona Franca", "RYC": "GIT Registro y Control",
-               "DOPA": "Despacho DOPA", "CSI": "CSI", "DESP": "Despacho DSA Cartagena", "AC": "GIT Acciones de Control"}
+NOMBRES_DEP = {"CARGA": "División de Control Carga", "DOA": "División de Operación Aduanera",
+               "DFLA": "División de Fiscalización y Liquidación Aduanera"}
 
 # nombre para mostrar / interno → clave canónica
 ALIAS = {
@@ -119,8 +119,8 @@ def main():
             continue
         clave = f.get("ID") or f"F{n}"
         g = norm_txt(f.get("Grupo"))
-        dep = EQ["dependencias"].get(g)
-        if not dep:
+        dep, _, grupo = str(EQ["dependencias"].get(g) or "").partition("|")   # «DOA|GIT Importaciones» → división + GIT interno
+        if not dep or g.startswith("$"):
             sin_dep[f.get("Grupo") or "(vacío)"] += 1
             dep = "SIN-EQUIV"
         e = norm_txt(f.get("Estado"))
@@ -140,7 +140,7 @@ def main():
         nombre = re.sub(r"\s*[<(\[].*$", "", f.get("Funcionario") or f.get("CreadoPor") or "").strip()
         obs = f.get("Observaciones", "")
         casos.append({
-            "ClaveOrigen": clave, "DependenciaCodigo": dep, "DependenciaNombre": NOMBRES_DEP.get(dep, f.get("Grupo", "")),
+            "ClaveOrigen": clave, "DependenciaCodigo": dep, "DependenciaNombre": NOMBRES_DEP.get(dep, f.get("Grupo", "")), "Grupo": grupo,
             "DepositoCodigo": depo, "DepositoNombre": (catalogo.get(depo, {}).get("Title") or catalogo.get(depo, {}).get("Nombre") or f.get("Deposito", "")),
             "Title": f"MIG-{clave}", "Anio": 0, "Consecutivo": "",
             "CorreoDestino": "", "OficioRemision": "", "Estado": "Cerrado" if estado == "Desbloqueado" else "Vigente",
@@ -150,7 +150,7 @@ def main():
         })
         docs.append({
             "ClaveOrigen": clave, "Title": bl, "FMM": fmm, "Radicado": f"MIG-{clave}", "Importador": f.get("Importador", ""),
-            "NIT": "", "EsperaOtrasDependencias": "0", "DependenciaCodigo": dep, "DependenciaNombre": casos[-1]["DependenciaNombre"], "DepositoCodigo": depo,
+            "NIT": "", "EsperaOtrasDependencias": "0", "Grupo": grupo, "DependenciaCodigo": dep, "DependenciaNombre": casos[-1]["DependenciaNombre"], "DepositoCodigo": depo,
             "DepositoNombre": casos[-1]["DepositoNombre"], "Estado": estado, "FechaBloqueo": f_bloq,
             "FechaDesbloqueo": fecha(f.get("FechaDesbloqueo")), "DesbloqueoTemporalHasta": fecha(f.get("FechaTemp")),
         })

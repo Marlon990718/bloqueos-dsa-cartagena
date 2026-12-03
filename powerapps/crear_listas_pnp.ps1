@@ -27,7 +27,8 @@ Set-PnPField -List 'BQ_Casos' -Identity 'Title' -Values @{Title='Radicado'; Requ
 Add-Columna 'BQ_Casos' 'Anio' 'Año del radicado' 'Number' $true @()
 Add-Columna 'BQ_Casos' 'Consecutivo' 'Consecutivo del año' 'Number' $false @()
 Add-Columna 'BQ_Casos' 'DependenciaCodigo' 'Dependencia (código)' 'Text' $true @()
-Add-Columna 'BQ_Casos' 'DependenciaNombre' 'Dependencia' 'Text' $true @()
+Add-Columna 'BQ_Casos' 'DependenciaNombre' 'División' 'Text' $true @()
+Add-Columna 'BQ_Casos' 'Grupo' 'GIT (interno)' 'Text' $false @()
 Add-Columna 'BQ_Casos' 'DepositoCodigo' 'Puerto / depósito / zona franca (código)' 'Text' $true @()
 Add-Columna 'BQ_Casos' 'DepositoNombre' 'Puerto / depósito / zona franca' 'Text' $true @()
 Add-Columna 'BQ_Casos' 'DepositoTipo' 'Tipo de lugar' 'Text' $false @()
@@ -40,6 +41,7 @@ Add-Columna 'BQ_Casos' 'CasoOrigenRadicado' 'Radicado de origen' 'Text' $false @
 Add-Columna 'BQ_Casos' 'FechaRegistro' 'Fecha de registro' 'DateTime' $true @()
 Add-Columna 'BQ_Casos' 'RegistradoPorCorreo' 'Registrado por (correo)' 'Text' $true @()
 Add-Columna 'BQ_Casos' 'RegistradoPorNombre' 'Registrado por' 'Text' $false @()
+Add-Columna 'BQ_Casos' 'RegistradoPorRol' 'Rol de quien registró' 'Text' $false @()
 Add-Columna 'BQ_Casos' 'Observaciones' 'Observaciones' 'Note' $false @()
 Add-Columna 'BQ_Casos' 'CantidadDocumentos' 'N.º de documentos' 'Number' $false @()
 Add-Columna 'BQ_Casos' 'ResumenDocumentos' 'Documentos (resumen)' 'Note' $false @()
@@ -63,7 +65,8 @@ Add-Columna 'BQ_Documentos' 'Radicado' 'Radicado' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'Importador' 'Razón social del importador' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'NIT' 'NIT' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'DependenciaCodigo' 'Dependencia (código)' 'Text' $false @()
-Add-Columna 'BQ_Documentos' 'DependenciaNombre' 'Dependencia' 'Text' $false @()
+Add-Columna 'BQ_Documentos' 'DependenciaNombre' 'División' 'Text' $false @()
+Add-Columna 'BQ_Documentos' 'Grupo' 'GIT (interno)' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'DepositoCodigo' 'Lugar (código)' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'DepositoNombre' 'Lugar' 'Text' $false @()
 Add-Columna 'BQ_Documentos' 'Estado' 'Estado' 'Choice' $true @('Bloqueado', 'Desbloqueo temporal', 'Desbloqueado', 'Trasladado', 'Movilización autorizada')
@@ -105,7 +108,8 @@ if (-not (Get-PnPList -Identity 'BQ_Dependencias' -ErrorAction SilentlyContinue)
 Set-PnPList -Identity 'BQ_Dependencias' -EnableAttachments $false -EnableVersioning $true | Out-Null
 Set-PnPField -List 'BQ_Dependencias' -Identity 'Title' -Values @{Title='Nombre'; Required=$true} | Out-Null
 Add-Columna 'BQ_Dependencias' 'Codigo' 'Código' 'Text' $true @()
-Add-Columna 'BQ_Dependencias' 'Correo' 'Correo de la dependencia' 'Text' $true @()
+Add-Columna 'BQ_Dependencias' 'Correo' 'Correo de la división' 'Text' $true @()
+Add-Columna 'BQ_Dependencias' 'Grupos' 'GIT internos' 'Note' $false @()
 Add-Columna 'BQ_Dependencias' 'Activo' 'Activo' 'Boolean' $false @()
 Set-PnPField -List 'BQ_Dependencias' -Identity 'Codigo' -Values @{Indexed=$true} | Out-Null
 Set-PnPField -List 'BQ_Dependencias' -Identity 'Codigo' -Values @{EnforceUniqueValues=$true} | Out-Null
@@ -116,8 +120,9 @@ if (-not (Get-PnPList -Identity 'BQ_Usuarios' -ErrorAction SilentlyContinue)) { 
 Set-PnPList -Identity 'BQ_Usuarios' -EnableAttachments $false -EnableVersioning $true | Out-Null
 Set-PnPField -List 'BQ_Usuarios' -Identity 'Title' -Values @{Title='Nombre'; Required=$true} | Out-Null
 Add-Columna 'BQ_Usuarios' 'Correo' 'Correo' 'Text' $true @()
-Add-Columna 'BQ_Usuarios' 'Rol' 'Rol' 'Choice' $true @('Admin', 'Dependencia', 'Consulta')
+Add-Columna 'BQ_Usuarios' 'Rol' 'Rol' 'Choice' $true @('Admin', 'Dependencia', 'Director', 'Consulta')
 Add-Columna 'BQ_Usuarios' 'DependenciaCodigo' 'Dependencia (código)' 'Text' $false @()
+Add-Columna 'BQ_Usuarios' 'Grupo' 'GIT (interno)' 'Text' $false @()
 Add-Columna 'BQ_Usuarios' 'Activo' 'Activo' 'Boolean' $false @()
 Set-PnPField -List 'BQ_Usuarios' -Identity 'Correo' -Values @{Indexed=$true} | Out-Null
 Set-PnPField -List 'BQ_Usuarios' -Identity 'Correo' -Values @{EnforceUniqueValues=$true} | Out-Null

@@ -1,4 +1,4 @@
-/* Administración (scrAdmin): usuarios y roles, puertos/depósitos con sus correos, dependencias, parámetros y auditoría. */
+/* Administración (scrAdmin): usuarios y roles, puertos/depósitos con sus correos, divisiones (con sus GIT internos), parámetros y auditoría. */
 (function () {
   const { esc, ico, chip, fFechaHora } = UI;
 
@@ -10,14 +10,17 @@
     usuarios: {
       titulo: "Usuarios y roles", lista: "BQ_Usuarios", orden: (a, b) => a.Title.localeCompare(b.Title),
       columnas: [["Nombre", (u) => `<b>${esc(u.Title)}</b>`], ["Correo", (u) => esc(u.Correo)], ["Rol", (u) => esc((ESQUEMA.roles.find((r) => r.codigo === u.Rol) || {}).nombre || u.Rol)],
-        ["Dependencia", (u) => esc(u.DependenciaCodigo ? (Reglas.dependencia(u.DependenciaCodigo) || {}).Title : "Todas")], ["Activo", (u) => act(u.Activo)]],
+        ["División · GIT", (u) => esc(u.DependenciaCodigo ? Reglas.divGit({ DependenciaNombre: (Reglas.dependencia(u.DependenciaCodigo) || {}).Title, Grupo: u.Grupo }) : "Todas")], ["Activo", (u) => act(u.Activo)]],
       form: (u = {}) => `<div class="rejilla-2">
         <label class="campo"><span>Nombre <i>*</i></span><input name="Title" value="${esc(u.Title)}"></label>
         <label class="campo"><span>Correo <i>*</i></span><input name="Correo" type="email" value="${esc(u.Correo)}"></label>
         <label class="campo"><span>Rol <i>*</i></span><select name="Rol">${opc(ESQUEMA.roles.map((r) => [r.codigo, r.nombre]), u.Rol || "Consulta")}</select></label>
-        <label class="campo"><span>Dependencia</span><select name="DependenciaCodigo">${opc(depsOpc(), u.DependenciaCodigo, "(ninguna — Admin / Consulta ven todo)")}</select></label>
+        <label class="campo"><span>División</span><select name="DependenciaCodigo">${opc(depsOpc(), u.DependenciaCodigo, "(ninguna — Admin, Director y Consulta ven todo)")}</select></label>
+        <label class="campo"><span>GIT (interno, opcional)</span><input name="Grupo" list="lista-git" value="${esc(u.Grupo)}" placeholder="Ej. GIT Importaciones">
+          <datalist id="lista-git">${Datos.todos("BQ_Dependencias").flatMap((d) => Reglas.gruposDe(d.Codigo)).map((g) => `<option value="${esc(g)}">`).join("")}</datalist>
+          <small>Solo informativo; debe ser uno de los GIT de su división.</small></label>
         <label class="check"><input type="checkbox" name="Activo" ${u.Activo !== false ? "checked" : ""}> Activo</label></div>`,
-      leer: (f) => ({ Title: f.Title.value.trim(), Correo: f.Correo.value.trim().toLowerCase(), Rol: f.Rol.value, DependenciaCodigo: f.DependenciaCodigo.value, Activo: f.Activo.checked }),
+      leer: (f) => ({ Title: f.Title.value.trim(), Correo: f.Correo.value.trim().toLowerCase(), Rol: f.Rol.value, DependenciaCodigo: f.DependenciaCodigo.value, Grupo: f.Grupo.value.trim(), Activo: f.Activo.checked }),
     },
     depositos: {
       titulo: "Lugares (puertos, depósitos, zonas francas)", lista: "BQ_Depositos", orden: (a, b) => a.Title.localeCompare(b.Title),
@@ -32,14 +35,15 @@
       leer: (f) => ({ Codigo: f.Codigo.value.trim().toUpperCase(), Title: f.Title.value.trim(), Tipo: f.Tipo.value, Correos: f.Correos.value.trim(), Activo: f.Activo.checked }),
     },
     dependencias: {
-      titulo: "Dependencias", lista: "BQ_Dependencias", orden: (a, b) => a.Title.localeCompare(b.Title),
-      columnas: [["Código", (d) => `<code>${esc(d.Codigo)}</code>`], ["Nombre", (d) => `<b>${esc(d.Title)}</b>`], ["Correo", (d) => esc(d.Correo || "—")], ["Activo", (d) => act(d.Activo)]],
+      titulo: "Divisiones", lista: "BQ_Dependencias", orden: (a, b) => a.Title.localeCompare(b.Title),
+      columnas: [["Código", (d) => `<code>${esc(d.Codigo)}</code>`], ["Nombre", (d) => `<b>${esc(d.Title)}</b>`], ["Correo", (d) => esc(d.Correo || "—")], ["GIT internos", (d) => Reglas.gruposDe(d.Codigo).map(esc).join("<br>") || "—"], ["Activo", (d) => act(d.Activo)]],
       form: (d = {}) => `<div class="rejilla-2">
         <label class="campo"><span>Código <i>*</i></span><input name="Codigo" value="${esc(d.Codigo)}"></label>
-        <label class="campo"><span>Correo <i>*</i></span><input name="Correo" value="${esc(d.Correo)}"><small>Recibe copia de sus bloqueos y los avisos de coordinación.</small></label>
+        <label class="campo"><span>Correo <i>*</i></span><input name="Correo" value="${esc(d.Correo)}"><small>Recibe copia de sus bloqueos, las solicitudes del Director y los avisos de coordinación.</small></label>
         <label class="campo span-2"><span>Nombre <i>*</i></span><input name="Title" value="${esc(d.Title)}"></label>
+        <label class="campo span-2"><span>GIT internos</span><textarea name="Grupos" rows="2" placeholder="GIT Importaciones; GIT Registro y Control">${esc(d.Grupos)}</textarea><small>Separados por punto y coma. Solo informativos para quien consulta: no se envían a los lugares.</small></label>
         <label class="check"><input type="checkbox" name="Activo" ${d.Activo !== false ? "checked" : ""}> Activo</label></div>`,
-      leer: (f) => ({ Codigo: f.Codigo.value.trim().toUpperCase(), Title: f.Title.value.trim(), Correo: f.Correo.value.trim(), Activo: f.Activo.checked }),
+      leer: (f) => ({ Codigo: f.Codigo.value.trim().toUpperCase(), Title: f.Title.value.trim(), Correo: f.Correo.value.trim(), Grupos: f.Grupos.value.split(";").map((g) => g.trim()).filter(Boolean).join("; "), Activo: f.Activo.checked }),
     },
     parametros: {
       titulo: "Parámetros", lista: "BQ_Parametros", orden: (a, b) => a.Title.localeCompare(b.Title), sinNuevo: true,

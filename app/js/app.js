@@ -63,7 +63,7 @@
           ${roles.map((r) => `<div class="login-rol"><h3>${esc(r.nombre)}</h3><p>${esc(r.descripcion)}</p>
             <div class="login-usuarios">${us.filter((u) => u.Rol === r.codigo).map((u) => `
               <button class="login-usuario" data-correo="${esc(u.Correo)}"><span class="avatar">${iniciales(u.Title)}</span>
-              <span><b>${esc(u.Title)}</b><small>${esc(u.DependenciaCodigo ? (Reglas.dependencia(u.DependenciaCodigo) || {}).Title : "Todas las dependencias")}</small></span></button>`).join("")}</div></div>`).join("")}
+              <span><b>${esc(u.Title)}</b><small>${esc(u.DependenciaCodigo ? Reglas.divGit({ DependenciaNombre: (Reglas.dependencia(u.DependenciaCodigo) || {}).Title, Grupo: u.Grupo }) : u.Rol === "Director" ? "Solicita bloqueos para cualquier división" : "Todas las divisiones")}</small></span></button>`).join("")}</div></div>`).join("")}
           <button class="btn-texto" id="reiniciar">${ico("reintentar")} Restablecer datos de ejemplo</button>
         </section></main>`;
       app.querySelectorAll("[data-correo]").forEach((b) => b.onclick = () => {
@@ -97,7 +97,7 @@
             return `<li><a href="#/${m.ruta}" class="${item === m ? "activo" : ""}" data-ruta="${m.ruta}">${ico(m.icono)}<span>${m.texto}</span>${n ? `<span class="contador" title="${n} ${m.titulo || ""}">${n}</span>` : ""}</a></li>`;
           }).join("")}</ul>
           <div class="menu-pie">
-            <div class="yo"><span class="avatar">${iniciales(u.Title)}</span><div><b>${esc(u.Title)}</b><small>${dep ? esc(dep.Title) : esc(rol ? rol.nombre : u.Rol)}</small></div></div>
+            <div class="yo"><span class="avatar">${iniciales(u.Title)}</span><div><b>${esc(u.Title)}</b><small>${dep ? esc(Reglas.divGit({ DependenciaNombre: dep.Title, Grupo: u.Grupo })) : esc(rol ? rol.nombre : u.Rol)}</small></div></div>
             <button class="btn-texto" id="salir">${ico("salir")} Cambiar de usuario</button>
           </div>
         </nav>

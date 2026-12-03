@@ -34,7 +34,7 @@ foreach ($c in $casos) {
     $radicado = $c.Title   # MIG-<ID original>
     if ($ya.ContainsKey($radicado)) { Write-Host "= $radicado ya migrado"; continue }
     $valores = @{
-        Title = $radicado; Anio = 0; DependenciaCodigo = $c.DependenciaCodigo; DependenciaNombre = $c.DependenciaNombre
+        Title = $radicado; Anio = 0; DependenciaCodigo = $c.DependenciaCodigo; DependenciaNombre = $c.DependenciaNombre; Grupo = $c.Grupo
         DepositoCodigo = $c.DepositoCodigo; DepositoNombre = $c.DepositoNombre; CorreoDestino = ''; OficioRemision = $c.OficioRemision
         Estado = $c.Estado; Origen = 'Migración'; RegistradoPorCorreo = $c.RegistradoPorCorreo; RegistradoPorNombre = $c.RegistradoPorNombre
         Observaciones = $c.Observaciones; CantidadDocumentos = [int]$c.CantidadDocumentos; ResumenDocumentos = $c.ResumenDocumentos
@@ -45,7 +45,7 @@ foreach ($c in $casos) {
     foreach ($d in $docs[$c.ClaveOrigen]) {
         $v = @{
             Title = $d.Title; FMM = $d.FMM; CasoId = $item.Id; Radicado = $radicado; Importador = $d.Importador; NIT = $d.NIT
-            DependenciaCodigo = $d.DependenciaCodigo; DependenciaNombre = $d.DependenciaNombre; DepositoCodigo = $d.DepositoCodigo
+            DependenciaCodigo = $d.DependenciaCodigo; DependenciaNombre = $d.DependenciaNombre; Grupo = $d.Grupo; DepositoCodigo = $d.DepositoCodigo
             DepositoNombre = $d.DepositoNombre; Estado = $d.Estado; EsperaOtrasDependencias = $false
         }
         foreach ($f in 'FechaBloqueo', 'FechaDesbloqueo', 'DesbloqueoTemporalHasta') { if ($d.$f) { $v[$f] = [datetime]$d.$f } }

@@ -1,4 +1,4 @@
-# Guía de construcción y migración a Power Apps — Bloqueos DSA Cartagena v2.1
+# Guía de construcción y migración a Power Apps — Bloqueos DSA Cartagena v2.2
 
 Esta guía lleva el prototipo (`app/`) a producción en **Power Apps + SharePoint + Power Automate**, solo con conectores
 **estándar** (sin licencias premium), y migra los datos de la app actual sin perder histórico.
@@ -11,6 +11,7 @@ La app y la lista actuales siguen funcionando hasta el día del cambio; después
 | Archivo | Para qué |
 |---|---|
 | `docs/AJUSTES_v2.1.md` | **Qué cambió con la retroalimentación** (radicado, BL sin normalizar, zona franca, roles, coordinación, traslado, movilización). |
+| `docs/AJUSTES_v2.2.md` | Tres divisiones con GIT internos y rol **Director DSA CTG**. |
 | `docs/ANALISIS_APP_ACTUAL.md` | Qué hace la app actual y por qué se rediseña. |
 | `docs/DICCIONARIO_DATOS.md` | Las 7 listas, columnas, índices y el mapeo desde `Lista_Bloqueos`. |
 | `docs/PENDIENTES.md` | Decisiones tomadas y por confirmar. |
@@ -55,10 +56,12 @@ Revisar:
 ## Fase 2 — Catálogos (½ día)
 
 1. `BQ_Parametros`: `BuzonBloqueos` (buzón real), `PrefijoRadicado` = `DSA`, `DigitosConsecutivo` = `6`, `MaxFilasCargaMasiva`, `DiasAlertaDesbloqueoTemporal`.
-2. `BQ_Dependencias`: códigos, nombres y **Correo** (obligatorio: recibe copias y avisos de coordinación).
+2. `BQ_Dependencias` (divisiones): `CARGA` División de Control Carga, `DOA` División de Operación Aduanera, `DFLA` División de Fiscalización y
+   Liquidación Aduanera, cada una con **Correo** (obligatorio: copias, solicitudes del Director y coordinación) y **Grupos** (GIT internos separados por «;»).
 3. `BQ_Depositos`: catálogo real con **Tipo** (Puerto, Depósito, Zona franca) y **correos** (varios separados por «;»).
    Tipo «Zona franca» = FMM obligatorio. Sin correo, ese lugar solo admite «Solo registro» y no puede ser origen ni destino de movilización.
-4. `BQ_Usuarios`: correo **en minúsculas**, rol (**Admin**, **Dependencia**, **Consulta**) y dependencia (obligatoria para el rol Dependencia).
+4. `BQ_Usuarios`: correo **en minúsculas**, rol (**Admin**, **Dependencia** = División, **Director**, **Consulta**), división (obligatoria para el rol División)
+   y GIT opcional (uno de los de su división).
 5. Subir `plantilla_carga_masiva.xlsx` a *Documentos* y llenar su hoja «Depositos».
 
 ## Fase 3 — Flujos (1–2 días)
@@ -80,8 +83,8 @@ Probar cada uno con un caso de prueba; compararlo con la bandeja «Correos envia
 | Prototipo (`#/ruta`) | Pantalla Power Apps | Quién la ve |
 |---|---|---|
 | `inicio` | `scrInicio` — indicadores, «falta su desbloqueo», temporales vencidos, últimos casos | todos (Dependencia: lo suyo) |
-| `nuevo` | `scrNuevo` — dependencia, lugar, documentos (BL, + FMM, + Importador y NIT), comunicación, resumen | Admin, Dependencia |
-| `masiva` | `scrCargaMasiva` — pegar desde Excel → validar → registrar (un caso por lugar) | Admin, Dependencia |
+| `nuevo` | `scrNuevo` — división (+ GIT interno), lugar, documentos (BL, + FMM, + Importador y NIT), comunicación, resumen | Admin, División, Director (a nombre de cualquier división) |
+| `masiva` | `scrCargaMasiva` — pegar desde Excel → validar → registrar (un caso por lugar) | Admin, División, Director |
 | `bloqueos` | `scrBloqueos` — casos (por radicado) o documentos (por BL/FMM/NIT/razón social) | todos (Dependencia: lo suyo) |
 | `caso/ID` | `scrCaso` — detalle, otras dependencias, desbloqueo total/temporal, restablecer, **trasladar**, **movilizar**, historial | dueño; otras dependencias en solo lectura si comparten documento |
 | `trazabilidad/BL` | `scrTrazabilidad` | todos (Dependencia: documentos que también tiene) |
@@ -106,15 +109,16 @@ Probar cada uno con un caso de prueba; compararlo con la bandeja «Correos envia
 ## Fase 5 — Pruebas (2–3 días)
 
 1. Copia de las listas con sufijo `_PRUEBA` (o sitio de pruebas) y la app apuntando a ellas.
-2. Repetir con usuarios reales los 75 casos de `tests/probar.py` (lista legible en `tests/resultados.json`), en especial:
+2. Repetir con usuarios reales los 86 casos de `tests/probar.py` (lista legible en `tests/resultados.json`), en especial:
    - Radicados `DSA<año>000001`, `…002` consecutivos aun con dos personas registrando a la vez.
    - `mscu-784-5120` y `MSCU7845120` son documentos distintos; un BL **con espacio final** se guarda y encuentra igual
      (verificar en SharePoint que el espacio se conserva).
    - Zona franca: sin FMM no deja registrar; con FMM y sin BL sí.
-   - Carga y Zona Franca bloquean el mismo BL en el mismo lugar → correos de coordinación a ambas. Zona Franca desbloquea →
-     «En espera», sin correo al depósito, aviso a Carga. Carga desbloquea → un correo al depósito con copia a ambas.
-   - Traslado Carga → Acciones de Control (caso nuevo, sin correo al depósito). Movilización puerto → zona franca (dos correos).
-   - Un usuario de Carga no ve casos de Importaciones en Bloqueos; sí ve en solo lectura los que comparten documento.
+   - Control Carga y Operación Aduanera bloquean el mismo BL en el mismo lugar → correos de coordinación a ambas. Operación Aduanera desbloquea →
+     «En espera», sin correo al depósito, aviso a Control Carga. Control Carga desbloquea → un correo al depósito con copia a ambas.
+   - Traslado Control Carga → Fiscalización (caso nuevo, sin correo al depósito). Movilización puerto → zona franca (dos correos).
+   - Un usuario de Control Carga no ve casos de Operación Aduanera en Bloqueos; sí ve en solo lectura los que comparten documento.
+   - El Director registra a nombre de Operación Aduanera con un GIT: la división recibe [BLOQUEO SOLICITADO] y el correo al puerto **no** lleva el GIT.
    - Carga masiva de 20–50 filas con errores mezclados → un caso y un correo por lugar.
    - Desbloqueo temporal, restablecimiento y alerta diaria. Usuario no registrado → `scrSinAcceso`.
 3. Revisar el historial de ejecuciones de los flujos (ninguno fallido) y el buzón.

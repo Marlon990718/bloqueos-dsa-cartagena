@@ -9,11 +9,12 @@
     const deps = Reglas.dependenciasPermitidas();
     const depositos = Reglas.depositosActivos();
     const st = {
-      DependenciaCodigo: deps.length === 1 ? deps[0].Codigo : "",
+      DependenciaCodigo: deps.length === 1 ? deps[0].Codigo : "", Grupo: deps.length === 1 ? Reglas.grupoPorDefecto(deps[0].Codigo) : "",
       DepositoCodigo: "", Notificar: true, OficioRemision: "", Adjuntos: [], Observaciones: "",
       Documentos: [filaVacia()], verImportador: false, verFMM: false,
     };
     const tipos = [...new Set(depositos.map((d) => d.Tipo))];
+    const aNombreDe = () => st.DependenciaCodigo && s.DependenciaCodigo !== st.DependenciaCodigo; // Director / admin registrando para una división
 
     cont.innerHTML = `
       ${App.cabecera("Nuevo bloqueo", "La fecha y el radicado se asignan automáticamente al registrar.")}
@@ -22,12 +23,14 @@
           <section class="tarjeta">
             <div class="paso"><span>1</span><h2>¿Quién bloquea y dónde?</h2></div>
             <div class="rejilla-2">
-              <label class="campo"><span>Dependencia que ordena el bloqueo <i>*</i></span>
+              <label class="campo"><span>División que ordena el bloqueo <i>*</i></span>
                 <select id="dep" ${deps.length === 1 ? "disabled" : ""}>
                   ${deps.length > 1 ? `<option value="">Seleccione…</option>` : ""}
                   ${deps.map((d) => `<option value="${d.Codigo}" ${d.Codigo === st.DependenciaCodigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}
                 </select>
-                ${deps.length === 1 ? `<small>Su dependencia.</small>` : ""}</label>
+                ${deps.length === 1 ? `<small>Su división.</small>` : s.Rol === "Director" ? `<small>Como Director DSA CTG puede solicitarlo a nombre de cualquier división; se le notificará para que lo gestione.</small>` : ""}</label>
+              <label class="campo" id="campo-git" hidden><span>GIT <span class="opcional">(interno, opcional)</span></span>
+                <select id="git"></select><small>Solo informativo dentro de la app: no se envía al lugar.</small></label>
               <label class="campo"><span>Puerto, depósito o zona franca <i>*</i></span>
                 <select id="depo"><option value="">Seleccione…</option>
                   ${tipos.map((t) => `<optgroup label="${esc(t)}">${depositos.filter((d) => d.Tipo === t).map((d) => `<option value="${d.Codigo}">${esc(d.Title)} (${esc(d.Codigo)})</option>`).join("")}</optgroup>`).join("")}
@@ -165,7 +168,13 @@
       UI.toast(`${nuevos.length} documento(s) agregados.`);
     };
 
-    $("#dep").onchange = (e) => { st.DependenciaCodigo = e.target.value; pintarFilas(); };
+    function pintarGit() {
+      const gs = Reglas.gruposDe(st.DependenciaCodigo);
+      $("#campo-git").hidden = !gs.length;
+      $("#git").innerHTML = `<option value="">(sin GIT)</option>` + gs.map((g) => `<option ${g === st.Grupo ? "selected" : ""}>${esc(g)}</option>`).join("");
+    }
+    $("#dep").onchange = (e) => { st.DependenciaCodigo = e.target.value; st.Grupo = Reglas.grupoPorDefecto(st.DependenciaCodigo); pintarGit(); pintarFilas(); };
+    $("#git").onchange = (e) => { st.Grupo = e.target.value; resumen(); };
     $("#depo").onchange = (e) => {
       st.DepositoCodigo = e.target.value;
       const d = Reglas.deposito(st.DepositoCodigo);
@@ -201,10 +210,11 @@
         <dl class="dl">
           <dt>Fecha de registro</dt><dd>${UI.fFecha(Reglas.hoy())} <small>(automática)</small></dd>
           <dt>Radicado</dt><dd><small>Se asigna al registrar: ${esc(Reglas.param("PrefijoRadicado"))}${new Date().getFullYear()}…</small></dd>
-          <dt>Dependencia</dt><dd>${dep ? esc(dep.Title) : "<i class='falta'>Sin elegir</i>"}</dd>
+          <dt>División</dt><dd>${dep ? esc(dep.Title) : "<i class='falta'>Sin elegir</i>"}${st.Grupo ? `<br><small>${esc(st.Grupo)} (interno)</small>` : ""}</dd>
           <dt>Lugar</dt><dd>${depo ? esc(depo.Title) : "<i class='falta'>Sin elegir</i>"}</dd>
           <dt>Documentos</dt><dd><b>${docs.length}</b></dd>
         </dl>
+        ${aNombreDe() && dep ? `<div class="banda">${ico("enviar", 16)}<div><b>Solicitud a nombre de ${esc(dep.Title)}</b><br><small>Se le notifica a ${esc(dep.Correo || "la división")} para que gestione el bloqueo.</small></div></div>` : ""}
         ${otras.length ? `<div class="banda banda-ambar">${ico("traza", 16)}<div><b>Coordinación</b><br><small>Ya lo tiene bloqueado: ${otras.map(esc).join(", ")}. Al registrar se avisa a esa(s) dependencia(s) y a la suya.</small></div></div>` : ""}
         <div class="resumen-correo ${n ? "" : "apagado"}">
           <b>${ico("correo", 16)} ${n ? "Correo que se enviará" : "No se envía correo al lugar"}</b>
@@ -243,6 +253,7 @@
       }
     }
 
+    pintarGit();
     pintarFilas();
   });
 })();

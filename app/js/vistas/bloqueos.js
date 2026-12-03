@@ -23,7 +23,7 @@
       <div class="filtros tarjeta">
         <label class="campo crece"><span>Buscar</span><input id="f-texto" type="search" value="${esc(filtros.texto)}" placeholder="DSA2026…, MSCU…, FMM, razón social o NIT" spellcheck="false"></label>
         <label class="campo"><span>Estado</span><select id="f-estado"><option value="">Todos</option>${ESQUEMA.catalogos.EstadoCaso.map((e) => `<option ${filtros.estado === e ? "selected" : ""}>${e}</option>`).join("")}</select></label>
-        ${mia ? "" : `<label class="campo"><span>Dependencia</span><select id="f-dep"><option value="">Todas</option>${deps.map((d) => `<option value="${d.Codigo}" ${filtros.dep === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>`}
+        ${mia ? "" : `<label class="campo"><span>División</span><select id="f-dep"><option value="">Todas</option>${deps.map((d) => `<option value="${d.Codigo}" ${filtros.dep === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>`}
         <label class="campo"><span>Lugar</span><select id="f-depo"><option value="">Todos</option>${depos.map((d) => `<option value="${d.Codigo}" ${filtros.depo === d.Codigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
         <div class="pila-check">
           <label class="check"><input type="checkbox" id="f-mios" ${filtros.mios ? "checked" : ""}> Solo los que yo registré</label>
@@ -60,18 +60,18 @@
       if (t && !esRadicado(t)) {
         const docs = documentos();
         $("#res").innerHTML = docs.length ? `<div class="tabla-meta">${docs.length} documento(s) para «${esc(t)}» (BL, FMM, NIT o razón social)</div><div class="tabla-cont"><table class="tabla clicable">
-          <thead><tr><th>Documento</th><th>Importador</th><th>NIT</th><th>Radicado</th>${mia ? "" : "<th>Dependencia</th>"}<th>Lugar</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Documento</th><th>Importador</th><th>NIT</th><th>Radicado</th>${mia ? "" : "<th>División · GIT</th>"}<th>Lugar</th><th>Estado</th></tr></thead>
           <tbody>${docs.map((d) => `<tr data-href="#/caso/${d.CasoId}"><td>${celdaDoc(d)}</td><td>${esc(d.Importador || "—")}</td><td>${esc(d.NIT || "—")}</td>
-            <td class="nowrap"><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td>${mia ? "" : `<td>${esc(d.DependenciaNombre)}</td>`}<td>${esc(d.DepositoNombre)}</td><td>${chip(Reglas.estadoEfectivo(d))}</td></tr>`).join("")}</tbody></table></div>`
+            <td class="nowrap"><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td>${mia ? "" : `<td>${esc(Reglas.divGit(d))}</td>`}<td>${esc(d.DepositoNombre)}</td><td>${chip(Reglas.estadoEfectivo(d))}</td></tr>`).join("")}</tbody></table></div>`
           : UI.vacio("buscar", "No hay documentos con esos filtros", mia ? "Solo se buscan los documentos de su dependencia. Para ver si otra dependencia lo bloqueó, use Trazabilidad." : "La búsqueda es por el inicio del BL, FMM, NIT o razón social.");
       } else {
         const lista = casos();
         $("#res").innerHTML = lista.length ? `<div class="tabla-meta">${lista.length} caso(s)</div><div class="tabla-cont"><table class="tabla clicable">
-          <thead><tr><th>Radicado</th><th>Fecha</th>${mia ? "" : "<th>Dependencia</th>"}<th>Lugar</th><th>Documentos</th><th>Comunicación</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Radicado</th><th>Fecha</th>${mia ? "" : "<th>División · GIT</th>"}<th>Lugar</th><th>Documentos</th><th>Comunicación</th><th>Estado</th></tr></thead>
           <tbody>${lista.map((c) => `<tr data-href="#/caso/${c.ID}">
             <td class="nowrap"><a href="#/caso/${c.ID}"><b>${esc(c.Title)}</b></a>${c.Origen !== "Registro" ? `<small class="bloque">${esc(c.Origen)}</small>` : ""}</td>
             <td>${fFecha(c.FechaRegistro)}<small class="bloque">${esc(c.RegistradoPorNombre)}</small></td>
-            ${mia ? "" : `<td>${esc(c.DependenciaNombre)}</td>`}<td>${esc(c.DepositoNombre)}</td>
+            ${mia ? "" : `<td>${esc(Reglas.divGit(c))}</td>`}<td>${esc(c.DepositoNombre)}</td>
             <td><span class="trunc doc" title="${esc(c.ResumenDocumentos)}">${c.CantidadDocumentos > 1 ? `<b>${c.CantidadDocumentos}</b> · ` : ""}${esc(c.ResumenDocumentos)}</span>${compartido(c.ID) ? ` <span class="etq etq-aviso">otras dependencias</span>` : ""}</td>
             <td><small>${c.CorreoDestino ? "Correo" : c.OficioRemision ? "Oficio " + esc(c.OficioRemision) : "Sin correo"}</small></td>
             <td>${chip(c.Estado)}</td></tr>`).join("")}</tbody></table></div>`
@@ -89,9 +89,9 @@
     $("#exportar").onclick = () => {
       const ids = new Set(casos().map((c) => c.ID));
       const docs = Datos.filtrar("BQ_Documentos", (d) => ids.has(d.CasoId));
-      const cab = ["Radicado", "BL", "FMM", "Importador", "NIT", "Dependencia", "Lugar", "Estado", "FechaBloqueo", "FechaDesbloqueo", "DesbloqueoTemporalHasta"];
+      const cab = ["Radicado", "BL", "FMM", "Importador", "NIT", "División · GIT", "Lugar", "Estado", "FechaBloqueo", "FechaDesbloqueo", "DesbloqueoTemporalHasta"];
       const q = (v) => `"${String(v || "").replace(/"/g, '""')}"`;
-      const csv = [cab.join(";")].concat(docs.map((d) => [d.Radicado, d.Title, d.FMM, d.Importador, d.NIT, d.DependenciaNombre, d.DepositoNombre, d.Estado, (d.FechaBloqueo || "").slice(0, 10), (d.FechaDesbloqueo || "").slice(0, 10), d.DesbloqueoTemporalHasta].map(q).join(";")));
+      const csv = [cab.join(";")].concat(docs.map((d) => [d.Radicado, d.Title, d.FMM, d.Importador, d.NIT, Reglas.divGit(d), d.DepositoNombre, d.Estado, (d.FechaBloqueo || "").slice(0, 10), (d.FechaDesbloqueo || "").slice(0, 10), d.DesbloqueoTemporalHasta].map(q).join(";")));
       UI.descargar(`bloqueos_${Reglas.hoy()}.csv`, "﻿" + csv.join("\n"));
     };
     pintar();
@@ -125,7 +125,8 @@
 
     cont.innerHTML = `
       <a class="volver" href="#/bloqueos">${ico("atras", 16)} Bloqueos</a>
-      ${App.cabecera(`${esc(caso.Title)} ${chip(caso.Estado)}`, `${esc(caso.DependenciaNombre)} → ${esc(caso.DepositoNombre)} · registrado ${fFechaHora(caso.FechaRegistro)} por ${esc(caso.RegistradoPorNombre)}`)}
+      ${App.cabecera(`${esc(caso.Title)} ${chip(caso.Estado)}`, `${esc(Reglas.divGit(caso))} → ${esc(caso.DepositoNombre)} · registrado ${fFechaHora(caso.FechaRegistro)} por ${esc(caso.RegistradoPorNombre)}`)}
+      ${caso.RegistradoPorRol === "Director" ? `<div class="banda">${ico("enviar", 18)}<div><b>Solicitado por el Director DSA CTG</b> (${esc(caso.RegistradoPorNombre)}) a nombre de ${esc(caso.DependenciaNombre)}, que lo gestiona.</div></div>` : ""}
       ${ajeno ? `<div class="banda">${ico("traza", 18)}<div>Caso de <b>${esc(caso.DependenciaNombre)}</b>. Lo ve porque comparte documentos con su dependencia. Solo lectura.</div></div>` : ""}
       ${caso.CasoOrigenId ? `<div class="banda">${ico(caso.Origen === "Movilización" ? "camion" : "traslado", 18)}<div><b>${esc(caso.Origen)}</b> desde <a href="#/caso/${caso.CasoOrigenId}">${esc(caso.CasoOrigenRadicado)}</a>.</div></div>` : ""}
       <div class="detalle">
@@ -211,7 +212,7 @@
       traslado: () => UI.modal({
         titulo: "Trasladar competencia",
         cuerpo: `<p>${sel().length} documento(s) pasan a otra dependencia, que los gestionará desde ahora con un radicado nuevo. <b>El bloqueo sigue vigente</b> y al lugar no se le envía nada.</p>
-          <label class="campo"><span>Dependencia que asume <i>*</i></span><select name="dep"><option value="">Seleccione…</option>${opciones(Datos.filtrar("BQ_Dependencias", (d) => d.Activo && d.Codigo !== caso.DependenciaCodigo).sort((a, b) => a.Title.localeCompare(b.Title)))}</select></label>
+          <label class="campo"><span>División que asume <i>*</i></span><select name="dep"><option value="">Seleccione…</option>${opciones(Datos.filtrar("BQ_Dependencias", (d) => d.Activo && d.Codigo !== caso.DependenciaCodigo).sort((a, b) => a.Title.localeCompare(b.Title)))}</select></label>
           <label class="campo"><span>Motivo <i>*</i></span><textarea name="motivo" rows="3" placeholder="Ej. se surtió la nacionalización; compete a Acciones de Control."></textarea></label>`,
         acciones: [{ texto: "Cancelar", valor: null }, { texto: "Trasladar", tipo: "primario", valor: "ok", antes: (f) => { dialogos.res = Reglas.trasladarCompetencia(caso.ID, sel(), { DependenciaDestino: f.dep.value, motivo: f.motivo.value }); } }],
       }).then((r) => { if (r.valor) { UI.toast(`Competencia trasladada: ${dialogos.res.Title} · ${dialogos.res.DependenciaNombre}.`); recargar(); } }),

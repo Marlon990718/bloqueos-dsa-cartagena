@@ -24,7 +24,7 @@
       res.innerHTML = `<section class="tarjeta"><h2>Documentos con más de una dependencia</h2>
         ${multi.length ? `<div class="tabla-cont"><table class="tabla"><thead><tr><th>Documento</th><th>Dependencias</th><th>Lugares</th></tr></thead><tbody>
         ${multi.map((g) => `<tr><td><a href="#/trazabilidad/${encodeURIComponent(g[0].Title || g[0].FMM)}"><b>${docTxt(Reglas.etiqueta(g[0]))}</b></a></td>
-          <td>${g.map((d) => `<span class="etq etq-aviso">${esc(d.DependenciaNombre)}</span> ${chip(Reglas.estadoEfectivo(d), "chip-sm")}`).join("<br>")}</td>
+          <td>${g.map((d) => `<span class="etq etq-aviso">${esc(Reglas.divGit(d))}</span> ${chip(Reglas.estadoEfectivo(d), "chip-sm")}`).join("<br>")}</td>
           <td>${[...new Set(g.map((d) => d.DepositoNombre))].map(esc).join(", ")}</td></tr>`).join("")}
         </tbody></table></div>` : UI.vacio("traza", "Ningún documento está bloqueado por varias dependencias a la vez")}</section>`;
       return;
@@ -54,7 +54,7 @@
           ${espera.length && activos.length ? `<div class="banda banda-ambar">${ico("traza", 16)}<div>${espera.map((d) => esc(d.DependenciaNombre)).join(", ")} ya lo desbloqueó; el depósito se notificará cuando lo desbloquee ${deps.map(esc).join(", ")}.</div></div>` : ""}
           <div class="tabla-cont"><table class="tabla">
             <thead><tr><th>Dependencia</th><th>Radicado</th><th>Lugar</th><th>Estado</th><th>Bloqueo</th><th>Cierre</th></tr></thead>
-            <tbody>${ds.map((d) => `<tr><td><b>${esc(d.DependenciaNombre)}</b></td><td class="nowrap"><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td><td>${esc(d.DepositoNombre)}</td>
+            <tbody>${ds.map((d) => `<tr><td><b>${esc(d.DependenciaNombre)}</b>${Reglas.tiene(d.Grupo) ? `<br><small>${esc(d.Grupo)}</small>` : ""}</td><td class="nowrap"><a href="#/caso/${d.CasoId}">${esc(d.Radicado)}</a></td><td>${esc(d.DepositoNombre)}</td>
               <td>${chip(Reglas.estadoEfectivo(d))}${d.Estado === "Desbloqueo temporal" ? `<small class="bloque">hasta ${fFecha(d.DesbloqueoTemporalHasta)}</small>` : ""}${d.CasoDestinoId ? `<small class="bloque">→ <a href="#/caso/${d.CasoDestinoId}">${esc(d.CasoDestinoRadicado)}</a></small>` : ""}</td>
               <td>${fFecha(d.FechaBloqueo)}</td><td>${d.FechaDesbloqueo ? fFecha(d.FechaDesbloqueo) : "—"}</td></tr>`).join("")}</tbody></table></div>
           <details><summary>Historial de los casos (${hist.length})</summary>

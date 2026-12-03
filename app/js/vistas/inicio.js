@@ -44,7 +44,7 @@
           <tbody>${recientes.map((c) => `<tr data-href="#/caso/${c.ID}">
             <td><a href="#/caso/${c.ID}"><b>${esc(c.Title)}</b></a>${c.Origen !== "Registro" ? `<small class="bloque">${esc(c.Origen)}</small>` : ""}</td>
             <td title="${fFechaHora(c.FechaRegistro)}">${hace(c.FechaRegistro)}<small class="bloque">${esc(c.RegistradoPorNombre)}</small></td>
-            ${mia ? "" : `<td>${esc(c.DependenciaNombre)}</td>`}<td>${esc(c.DepositoNombre)}</td>
+            ${mia ? "" : `<td>${esc(Reglas.divGit(c))}</td>`}<td>${esc(c.DepositoNombre)}</td>
             <td><span class="trunc doc" title="${esc(c.ResumenDocumentos)}">${esc(c.ResumenDocumentos)}</span></td>
             <td>${chip(c.Estado)}</td></tr>`).join("")}</tbody></table></div>`
           : UI.vacio("lista", "Aún no hay registros", Reglas.puede("registrar") ? `<a href="#/nuevo">Registrar el primer bloqueo</a>` : "")}

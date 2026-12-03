@@ -9,7 +9,8 @@ Sitio: `https://<inquilino>.sharepoint.com/sites/<sitio>`. Todas las listas son 
 | Código | Nombre | Qué puede hacer |
 |---|---|---|
 | `Admin` | Administrador | Gestiona usuarios, catálogos y parámetros. Ve todos los bloqueos y puede actuar sobre cualquiera. |
-| `Dependencia` | Dependencia (grupo / división) | Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU dependencia, sin aprobaciones. Ve solo los de su dependencia y los de otras cuando comparten un mismo documento. |
+| `Dependencia` | División | Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU división, sin aprobaciones. Ve solo los de su división y los de otras cuando comparten un mismo documento. El GIT del usuario es solo informativo. |
+| `Director` | Director DSA CTG | Acceso amplio: solicita bloqueos a nombre de cualquier división (se le notifica a la división para que lo gestione), ve todos los bloqueos y puede actuar sobre cualquiera. No administra catálogos. |
 | `Consulta` | Consulta | Solo consulta y valida: ve todos los bloqueos, la trazabilidad y el detalle. No registra ni modifica. |
 
 ## Catálogos (opciones de elección)
@@ -41,7 +42,8 @@ Adjuntos habilitados.
 | `Anio` | Año del radicado | Number | sí | sí | Año de registro. 0 en los casos migrados (no consumen consecutivo). |
 | `Consecutivo` | Consecutivo del año | Number |  |  |  |
 | `DependenciaCodigo` | Dependencia (código) | Text | sí | sí |  |
-| `DependenciaNombre` | Dependencia | Text | sí |  |  |
+| `DependenciaNombre` | División | Text | sí |  |  |
+| `Grupo` | GIT (interno) | Text |  |  | Subcategoría de la división (p. ej. GIT Importaciones). Solo informativo para quien consulta: NO va en los correos al puerto, depósito o zona franca. |
 | `DepositoCodigo` | Puerto / depósito / zona franca (código) | Text | sí | sí |  |
 | `DepositoNombre` | Puerto / depósito / zona franca | Text | sí |  |  |
 | `DepositoTipo` | Tipo de lugar | Text |  |  | Copia del catálogo (Zona franca exige FMM). |
@@ -54,6 +56,7 @@ Adjuntos habilitados.
 | `FechaRegistro` | Fecha de registro | DateTime | sí | sí | Automática (Now()). No editable. |
 | `RegistradoPorCorreo` | Registrado por (correo) | Text | sí | sí |  |
 | `RegistradoPorNombre` | Registrado por | Text |  |  |  |
+| `RegistradoPorRol` | Rol de quien registró | Text |  |  | «Director» cuando el Director DSA CTG solicita el bloqueo a nombre de una división (se le notifica a la división). |
 | `Observaciones` | Observaciones | Note |  |  | Opcional. |
 | `CantidadDocumentos` | N.º de documentos | Number |  |  |  |
 | `ResumenDocumentos` | Documentos (resumen) | Note |  |  | BL o FMM separados por «; » para mostrar en listas. |
@@ -72,7 +75,8 @@ Un documento por fila (BL y/o FMM), con importador y NIT opcionales. Es la tabla
 | `Importador` | Razón social del importador | Text |  | sí | Opcional. |
 | `NIT` | NIT | Text |  | sí | Opcional. Solo dígitos, sin dígito de verificación. |
 | `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Copiado del caso para filtrar sin consultas cruzadas. |
-| `DependenciaNombre` | Dependencia | Text |  |  |  |
+| `DependenciaNombre` | División | Text |  |  |  |
+| `Grupo` | GIT (interno) | Text |  |  | Copiado del caso. Solo informativo. |
 | `DepositoCodigo` | Lugar (código) | Text |  | sí |  |
 | `DepositoNombre` | Lugar | Text |  |  |  |
 | `Estado` | Estado | Choice (EstadoDocumento) | sí | sí |  |
@@ -100,13 +104,14 @@ Catálogo. Al elegir el lugar la app conoce internamente el correo al que se not
 
 ## `BQ_Dependencias` — Dependencias
 
-Catálogo de dependencias que pueden ordenar bloqueos. Su correo recibe las notificaciones de coordinación entre dependencias.
+Catálogo de divisiones que pueden ordenar bloqueos (Control Carga, Operación Aduanera, Fiscalización y Liquidación Aduanera). Su correo recibe las copias, las solicitudes del Director y los avisos de coordinación.
 
 | Nombre interno | Nombre para mostrar | Tipo | Req. | Índice | Nota |
 |---|---|---|---|---|---|
 | `Title` | Nombre | Text | sí |  |  |
 | `Codigo` | Código | Text | sí | sí (único) |  |
-| `Correo` | Correo de la dependencia | Text | sí |  | Buzón del grupo o del jefe. Recibe copia de sus bloqueos y los avisos de coordinación. |
+| `Correo` | Correo de la división | Text | sí |  | Buzón de la división. Recibe copia de sus bloqueos, las solicitudes del Director y los avisos de coordinación. |
+| `Grupos` | GIT internos | Note |  |  | GIT de la división separados por «;» (p. ej. GIT Importaciones; GIT Registro y Control; GIT Zona Franca). Solo informativos. |
 | `Activo` | Activo | Boolean |  | sí |  |
 
 ## `BQ_Usuarios` — Usuarios y roles
@@ -118,7 +123,8 @@ Quién puede hacer qué. Si un correo no está aquí (o está inactivo), la app 
 | `Title` | Nombre | Text | sí |  |  |
 | `Correo` | Correo | Text | sí | sí (único) |  |
 | `Rol` | Rol | Choice (roles) | sí |  |  |
-| `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Obligatoria para el rol Dependencia. Vacía para Admin y Consulta (ven todo). |
+| `DependenciaCodigo` | Dependencia (código) | Text |  | sí | Obligatoria para el rol División. Vacía para Admin, Director y Consulta (ven todo). |
+| `Grupo` | GIT (interno) | Text |  |  | Opcional: uno de los GIT de su división. Se propone al registrar. |
 | `Activo` | Activo | Boolean |  | sí |  |
 
 ## `BQ_Historial` — Historial (auditoría)
@@ -149,7 +155,7 @@ Clave / valor (buzón, prefijo y dígitos del radicado, límites).
 |---|---|
 | BL (DOCUMENTO_TRANSPORTE) | BQ_Documentos.Title, tal cual (sin normalizar) |
 | CodDeposito (CODIGO_DEPOSITO) | BQ_Casos.DepositoCodigo (se cruza con BQ_Depositos; si no existe queda «SIN-CATALOGO») |
-| GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección) | BQ_Casos.DependenciaCodigo / DependenciaNombre (tabla de equivalencias en herramientas/equivalencias.json) |
+| GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección) | BQ_Casos.DependenciaCodigo / DependenciaNombre / Grupo (división y GIT, tabla de equivalencias en herramientas/equivalencias.json) |
 | UsuarioBloqueo (FUNCIONARIO_BLOQUEO, persona) | BQ_Casos.RegistradoPorCorreo / RegistradoPorNombre |
 | Estado_Doc_Transporte (ESTADO_BLOQUEO, elección) | BQ_Documentos.Estado (equivalencias) |
 | FechaBloqueo | BQ_Documentos.FechaBloqueo y BQ_Casos.FechaRegistro |

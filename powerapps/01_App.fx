@@ -1,5 +1,5 @@
 // =====================================================================================================================
-// Bloqueos DSA Cartagena v2.1 — objeto App
+// Bloqueos DSA Cartagena v2.2 — objeto App
 // Pegar en: Árbol → App → propiedad Formulas (fórmulas con nombre) y OnStart.
 // Requisitos: Configuración → Actualizaciones → activar «Fórmulas con nombre» (GA) y «Funciones definidas por el usuario».
 // Conectores: SharePoint (BQ_*) y los flujos de 03_Flujos.md. Todos ESTÁNDAR.
@@ -10,13 +10,15 @@
 // Usuario actual y rol (Reglas.iniciarSesion). BQ_Usuarios.Correo se guarda en minúsculas.
 nfCorreo = Lower(User().Email);
 nfUsuario = LookUp(BQ_Usuarios, Correo = nfCorreo && Activo = true);
-nfRol = nfUsuario.Rol.Value;                       // "Admin" | "Dependencia" | "Consulta"  (ya no hay Jefe/Designado ni aprobaciones)
-nfMiDependencia = nfUsuario.DependenciaCodigo;     // vacío para Admin y Consulta
+nfRol = nfUsuario.Rol.Value;                       // "Admin" | "Dependencia" (se muestra «División») | "Director" (Director DSA CTG) | "Consulta"
+nfMiDependencia = nfUsuario.DependenciaCodigo;     // código de la división; vacío para Admin, Director y Consulta
+nfMiGrupo = nfUsuario.Grupo;                       // GIT interno del usuario (solo informativo)
 
 // Matriz de permisos (Reglas.puede)
 nfEsAdmin = nfRol = "Admin";
-nfVeTodo = nfRol in ["Admin", "Consulta"];          // una Dependencia solo ve lo suyo (y lo compartido, desde el detalle)
-nfPuedeRegistrar = nfRol in ["Admin", "Dependencia"];
+nfEsDirector = nfRol = "Director";                 // acceso amplio: registra a nombre de cualquier división, ve y gestiona todo; sin catálogos
+nfVeTodo = nfRol in ["Admin", "Director", "Consulta"];   // una División solo ve lo suyo (y lo compartido, desde el detalle)
+nfPuedeRegistrar = nfRol in ["Admin", "Dependencia", "Director"];
 nfPuedeMasiva = nfPuedeRegistrar;
 // Filtro de dependencia para listas y tablero: vacío = todas (Admin/Consulta). Patrón delegable: IsBlank(x) || Col = x
 nfDepAmbito = If(nfVeTodo, Blank(), nfMiDependencia);
@@ -32,7 +34,7 @@ nfDiasAlerta = Value(Coalesce(LookUp(nfParametros, Title = "DiasAlertaDesbloqueo
 // Catálogos pequeños (< 500 filas; se leen completos)
 nfDepositosActivos = SortByColumns(Filter(BQ_Depositos, Activo = true), "Title");
 nfDependencias = SortByColumns(Filter(BQ_Dependencias, Activo = true), "Title");
-nfDependenciasPermitidas = If(nfEsAdmin, nfDependencias, Filter(nfDependencias, Codigo = nfMiDependencia));
+nfDependenciasPermitidas = If(nfEsAdmin || nfEsDirector, nfDependencias, Filter(nfDependencias, Codigo = nfMiDependencia));
 
 // Estados en los que la dependencia sigue reteniendo el documento (Reglas.VIGENTES)
 nfEstadosVigentes = ["Bloqueado", "Desbloqueo temporal"];
@@ -69,8 +71,16 @@ fnNormNIT(t: Text): Text =
     // «900.456.123-4» → «900456123» (sin dígito de verificación)
     Concat(Filter(Split(First(Split(t, "-")).Value, ""), IsMatch(Value, "\d")), Value);
 
-// Permiso para gestionar un caso (desbloquear, trasladar, movilizar): Admin o la dependencia dueña.
-fnPuedeGestionar(dep: Text): Boolean = nfEsAdmin || (nfRol = "Dependencia" && dep = nfMiDependencia);
+// Permiso para gestionar un caso (desbloquear, trasladar, movilizar): Admin, Director o la división dueña.
+fnPuedeGestionar(dep: Text): Boolean = nfEsAdmin || nfEsDirector || (nfRol = "Dependencia" && dep = nfMiDependencia);
+
+// GIT internos de una división (BQ_Dependencias.Grupos, separados por «;»). Solo informativos: NUNCA van en correos a los lugares.
+// Las UDF no devuelven tablas sin tipo, así que se escribe en línea donde se use («GRUPOS(dep)» en 02_Pantallas.fx):
+//   Filter(ForAll(Split(LookUp(nfDependencias, Codigo = dep).Grupos, ";"), {Grupo: Trim(Value)}), !IsBlank(Grupo))
+// «División · GIT» para mostrar en la app
+fnDivGit(division: Text, grupo: Text): Text = division & If(fnTiene(grupo), " · " & grupo, "");
+// GIT que se propone al registrar: el del usuario si es de esa división
+fnGrupoPorDefecto(dep: Text): Text = If(dep = nfMiDependencia && fnTiene(nfMiGrupo), nfMiGrupo, "");
 
 // Radicado DSA + año + consecutivo de 6 dígitos (DSA2026000001).
 // Consecutivo = ID − primer ID del año + 1. El ID lo asigna SharePoint al crear el elemento, así que dos usuarios que

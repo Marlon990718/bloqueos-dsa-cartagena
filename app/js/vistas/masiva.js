@@ -72,7 +72,7 @@
           <div class="kpi kpi-morado">${ico("correo", 20)}<div><b>${Object.keys(grupos).length}</b><span>${n ? "casos y correos al lugar" : "casos (sin correo al lugar)"}</span></div></div>
         </div>
         <div class="rejilla-4">
-          <label class="campo"><span>Dependencia <i>*</i></span><select id="m-dep" ${deps.length === 1 ? "disabled" : ""}>${deps.length > 1 ? `<option value="">Seleccione…</option>` : ""}${deps.map((d) => `<option value="${d.Codigo}" ${d.Codigo === st.DependenciaCodigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
+          <label class="campo"><span>División <i>*</i></span><select id="m-dep" ${deps.length === 1 ? "disabled" : ""}>${deps.length > 1 ? `<option value="">Seleccione…</option>` : ""}${deps.map((d) => `<option value="${d.Codigo}" ${d.Codigo === st.DependenciaCodigo ? "selected" : ""}>${esc(d.Title)}</option>`).join("")}</select></label>
           <label class="campo"><span>¿Se envía el correo?</span><select id="m-modo"><option value="si" ${n ? "selected" : ""}>Sí, registrar y notificar</option><option value="no" ${n ? "" : "selected"}>No, solo registro</option></select></label>
           <label class="campo" ${n ? "hidden" : ""}><span>Oficio de remisión <i>*</i></span><input id="m-oficio" value="${esc(st.OficioRemision)}"></label>
           <label class="campo crece"><span>Observación general <span class="opcional">(opcional, va en cada correo)</span></span><input id="m-obs" value="${esc(st.Observaciones)}"></label>

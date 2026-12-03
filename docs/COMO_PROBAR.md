@@ -1,51 +1,51 @@
-# Cómo probar el prototipo de Bloqueos DSA Cartagena v2.1
+# Cómo probar el prototipo de Bloqueos DSA Cartagena v2.2
 
 Gracias por ayudar a probarlo. Es un **prototipo**: se ve y funciona como será la app, pero **los datos son ficticios**,
 no se envían correos reales y lo que registres solo queda guardado en tu navegador.
 
-**Qué cambió desde la versión anterior** (por tus comentarios): radicado `DSA2026000001`, BL sin normalizar, NIT y razón social
-opcionales, FMM obligatorio en zona franca, observaciones opcionales, sin aprobaciones (un rol por dependencia), cada dependencia ve
-lo suyo, coordinación entre dependencias, traslado de competencia y movilización. Detalle en `docs/AJUSTES_v2.1.md`.
+**Qué cambió en esta versión** (por tus comentarios): ahora hay **tres divisiones** (Control Carga, Operación Aduanera y
+Fiscalización y Liquidación Aduanera); los GIT quedan como dato **interno** de cada división (no se envían al puerto); ya no existe CSI;
+y el **Director DSA CTG** puede solicitar bloqueos a nombre de cualquier división, que recibe el aviso para gestionarlo.
+Detalle en `docs/AJUSTES_v2.2.md` (y lo anterior en `docs/AJUSTES_v2.1.md`).
 
-> Si ya lo habías abierto antes, en la pantalla de ingreso pulsa **Restablecer datos de ejemplo** para cargar los datos nuevos.
+> Los datos de ejemplo se recargan solos con la versión nueva. Si ves algo raro, recarga con **Ctrl + F5**.
 
 ## Usuarios
 
 | Entra como… | Para probar |
 |---|---|
-| **Carlos (Carga)** | Registrar, desbloquear, trasladar competencia y movilizar casos de Carga. |
-| **Zoe (Zona Franca)** | Bloqueos con FMM en zona franca; desbloqueo «en espera». |
-| **Andrés (Acciones de Control)** | Recibe el caso trasladado por Carga. |
-| **Sara (CSI)** | Último desbloqueo de un documento compartido. |
-| **Paula (Despacho DSA)** | Dependencia Despacho DSA Cartagena. |
-| **Iván (Importaciones)** | Ver que no aparecen los casos de otras dependencias. |
-| **Óscar Consulta** | Solo consultar todo. |
-| **Ana Admin** | Usuarios, lugares con correos, dependencias (con su correo). |
+| **Paula (Director DSA CTG)** | Solicitar un bloqueo a nombre de cualquier división; ver y gestionar todo. |
+| **Carlos (Control Carga)** | Registrar, desbloquear, trasladar competencia y movilizar casos de Control Carga. |
+| **Zoe (Operación Aduanera · GIT Zona Franca)** | Bloqueos con FMM en zona franca; desbloqueo «en espera». |
+| **Iván (Operación Aduanera · GIT Importaciones)** | Ver los casos de toda su división (de los tres GIT). |
+| **Raúl (Operación Aduanera · GIT Registro y Control)** | Recibir y gestionar el bloqueo que solicitó el Director. |
+| **Andrés (Fiscalización · GIT Acciones de Control)** | Recibe el caso trasladado por Control Carga; último desbloqueo de un documento compartido. |
+| **Óscar Consulta** | Solo consultar todo (con el GIT de cada bloqueo). |
+| **Ana Admin** | Usuarios (con su GIT), lugares con correos, divisiones con sus GIT. |
 
 Para cambiar de usuario: abajo a la izquierda, **Cambiar de usuario**.
 
 ## Qué probar (unos 25 minutos)
 
-1. **Radicado y campos** (Carlos): registra un bloqueo nuevo → recibe el radicado `DSA2026000016` (el siguiente de los 15 de ejemplo). Escribe `mscu-784-5120 ` (con guion y
-   espacio final): se guarda tal cual. Prueba **+ Importador y NIT** y **+ FMM**. Las observaciones no son obligatorias.
-2. **Zona franca** (Zoe): elige una zona franca → aparece la columna FMM como obligatoria y el BL como opcional.
-3. **Coordinación** (Carlos): registra `MSCU7845120` en un lugar distinto al puerto donde ya lo tiene → antes de guardar avisa
-   «Ya bloqueado por …» (en el mismo lugar no lo deja: su dependencia ya lo tiene allí).
-   Después revisa **Correos enviados**: salen avisos [COORDINACIÓN] a ambas dependencias.
-4. **Desbloqueo con varias dependencias**: `MSCU7845120` en el mismo puerto lo tienen Carga, Zona Franca y CSI. Zona Franca ya lo
-   desbloqueó («En espera»: el depósito no ha sido avisado). Entra como Carlos → Inicio muestra que falta su desbloqueo → desbloquéalo:
-   todavía **no** se avisa al depósito porque CSI lo retiene (le llega un aviso a CSI). Entra como **Sara (CSI)** y desbloquéalo:
-   ahora sí sale **un** correo al depósito con copia a las tres dependencias. Revísalo en **Correos enviados**.
-5. **Trasladar competencia** (Carlos): abre un caso vigente, marca documentos → **Trasladar competencia** → Acciones de Control.
-   Entra como Andrés y verás el caso nuevo.
-6. **Movilización** (Carlos): marca un documento → **Autorizar movilización** → elige una zona franca, escribe el FMM →
-   se envían dos correos: al puerto (salida solo hacia ese destino) y a la zona franca (bloquear al arribo).
-7. **Visibilidad**: como Iván, en Bloqueos solo ves los de Importaciones. Como Óscar ves todo.
-8. **Carga masiva** (Carlos): descarga la plantilla (ahora con columna FMM), pega unas filas, valida y registra.
+1. **Director** (Paula): Nuevo bloqueo → elige una división (p. ej. Operación Aduanera) y, si quieres, el GIT. El resumen dice
+   «Solicitud a nombre de …». Registra y mira **Correos enviados**: sale el correo al puerto (sin el GIT) y el **[BLOQUEO SOLICITADO]** a la división.
+   Luego entra como Raúl: el caso aparece en su lista con la banda «Solicitado por el Director DSA CTG» y lo puede gestionar.
+2. **Radicado y campos** (Carlos): registra un bloqueo → radicado `DSA2026…` consecutivo. Escribe `mscu-784-5120 ` (con guion y espacio final):
+   se guarda tal cual. Prueba **+ Importador y NIT** y **+ FMM**. Las observaciones no son obligatorias.
+3. **Zona franca** (Zoe): elige una zona franca → la columna FMM es obligatoria y el BL opcional.
+4. **Coordinación** (Carlos): registra `MSCU7845120` en un lugar distinto al puerto donde ya lo tiene → antes de guardar avisa
+   «Ya bloqueado por …». Después, en **Correos enviados**, salen avisos [COORDINACIÓN] a ambas divisiones.
+5. **Desbloqueo con varias divisiones**: `MSCU7845120` en el mismo puerto lo tienen Control Carga, Operación Aduanera y Fiscalización.
+   Operación Aduanera ya lo desbloqueó («En espera»). Entra como Carlos → Inicio muestra que falta su desbloqueo → desbloquéalo: todavía
+   **no** se avisa al depósito porque Fiscalización lo retiene. Entra como **Andrés** y desbloquéalo: sale **un** correo al depósito con copia a las tres.
+6. **Trasladar competencia** (Carlos): marca documentos → **Trasladar competencia** → Fiscalización. Entra como Andrés y verás el caso nuevo.
+7. **Movilización** (Carlos): marca un documento → **Autorizar movilización** → una zona franca, con FMM → dos correos (puerto y zona franca).
+8. **Visibilidad**: Iván ve los casos de toda Operación Aduanera (no los de Control Carga). Óscar ve todo, con «División · GIT».
+9. **Carga masiva** (Carlos o Paula): descarga la plantilla, pega unas filas, valida y registra.
 
 ## Qué nos sirve saber
 
-- ¿El aviso y los correos de coordinación dicen lo que necesitan las dependencias?
-- ¿Está bien que el desbloqueo temporal y la movilización **no** se permitan mientras otra dependencia retenga el documento?
-- ¿El traslado de competencia debe ser directo o la dependencia que recibe debe aceptarlo?
+- ¿Está bien que el Director también pueda desbloquear, trasladar y movilizar cualquier caso, o solo debe solicitar?
+- ¿Las tres divisiones y sus GIT son los correctos? ¿Control Carga tiene GIT?
+- ¿Está bien que el desbloqueo temporal y la movilización **no** se permitan mientras otra división retenga el documento?
 - Cualquier error que veas (si puedes, con una captura de pantalla).

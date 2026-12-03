@@ -1,5 +1,7 @@
 // =====================================================================================================================
-// Bloqueos DSA Cartagena v2.1 — pantallas, controles y fórmulas clave
+// Bloqueos DSA Cartagena v2.2 — pantallas, controles y fórmulas clave
+// v2.2: tres DIVISIONES (BQ_Dependencias) con GIT internos (columna Grupo, solo informativa, nunca en correos a los lugares)
+//       y rol «Director» (Director DSA CTG) que registra a nombre de cualquier división; la división recibe la solicitud.
 // Cada bloque dice: Pantalla → Control (tipo) → Propiedad. Controles MODERNOS (TextInput.Value, ComboBox.Selected…);
 // con controles clásicos cambie .Value por .Text.
 // Equivalencia con el prototipo: app/js/vistas/*.js. Reglas de negocio: app/js/reglas.js (mismos mensajes de error).
@@ -62,9 +64,15 @@ UpdateContext({locNotificar: true, locVerImportador: false, locVerFMM: false});
 Clear(colErrores);
 Reset(cmbDeposito); Reset(txtObs); Reset(txtOficio); ResetForm(frmAdjuntos); NewForm(frmAdjuntos)
 
-// cmbDependencia (ComboBox) — Items = nfDependenciasPermitidas ; DisplayFields ["Title"]
+// cmbDependencia (ComboBox, rótulo «División que ordena el bloqueo») — Items = nfDependenciasPermitidas ; DisplayFields ["Title"]
 //   DefaultSelectedItems = If(CountRows(nfDependenciasPermitidas) = 1, nfDependenciasPermitidas)
 //   DisplayMode = If(CountRows(nfDependenciasPermitidas) = 1, DisplayMode.View, DisplayMode.Edit)
+//   (Director y Admin ven las tres divisiones; un usuario de División solo la suya)
+// cmbGrupo (Desplegable, rótulo «GIT (interno, opcional)») — solo informativo
+//   Items = Filter(ForAll(Split(cmbDependencia.Selected.Grupos, ";"), {Grupo: Trim(Value)}), !IsBlank(Grupo))     ← «GRUPOS(dep)»
+//   Visible = CountRows(Self.Items) > 0 ; Default = fnGrupoPorDefecto(cmbDependencia.Selected.Codigo) ; AllowEmptySelection = true
+// lblSolicitudDirector (banda azul del resumen) .Visible = !IsBlank(cmbDependencia.Selected) && cmbDependencia.Selected.Codigo <> nfMiDependencia
+//   .Text = "Solicitud a nombre de " & cmbDependencia.Selected.Title & ". Se le notifica a " & cmbDependencia.Selected.Correo & " para que gestione el bloqueo."
 // cmbDeposito (ComboBox) — Items = nfDepositosActivos ; SearchFields ["Title","Codigo"] ; DisplayFields ["Title"]
 // Variable de pantalla (fórmula en cada control que la usa, o UpdateContext en cmbDeposito.OnChange):
 //   locZF = cmbDeposito.Selected.Tipo.Value = "Zona franca"     → en zona franca el FMM es obligatorio y el BL opcional
@@ -134,7 +142,7 @@ With({
 },
     // 1) VALIDAR TODO ANTES DE GUARDAR (no se crea nada ni se gasta radicado si hay errores)
     ClearCollect(colErrores, Filter(Table(
-        {Msg: If(IsBlank(dep), "Seleccione la dependencia que ordena el bloqueo.")},
+        {Msg: If(IsBlank(dep), "Seleccione la división que ordena el bloqueo.")},
         {Msg: If(IsBlank(depo), "Seleccione el puerto, depósito o zona franca.")},
         {Msg: If(locNotificar && !IsBlank(depo) && IsBlank(Trim(depo.Correos)),
                  depo.Title & " no tiene correo configurado: avise al administrador o use «Solo registro».")},
@@ -159,11 +167,11 @@ With({
             // 2) ENCABEZADO → 3) RADICADO POR ID (+ adjuntos) → 4) DOCUMENTOS → 5) HISTORIAL → 6) FLUJO
             Set(gblCaso, Patch(BQ_Casos, Defaults(BQ_Casos), {
                 Title: "(asignando)", Anio: Year(Now()),
-                DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title,
+                DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, Grupo: cmbGrupo.Selected.Grupo,   // GIT interno
                 DepositoCodigo: depo.Codigo, DepositoNombre: depo.Title, DepositoTipo: depo.Tipo.Value,
                 CorreoDestino: If(locNotificar, depo.Correos, ""), OficioRemision: Trim(txtOficio.Value),
                 Estado: {Value: "Vigente"}, Origen: {Value: "Registro"},
-                FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title,
+                FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title, RegistradoPorRol: nfRol,
                 Observaciones: Trim(txtObs.Value), CantidadDocumentos: CountRows(docs),
                 ResumenDocumentos: Concat(docs, fnEtiqueta(BL, FMM), "; "), LoteId: ""
             }));
@@ -174,13 +182,14 @@ With({
                 Title: If(fnTiene(d.BL), d.BL, ""), FMM: If(fnTiene(d.FMM), d.FMM, ""),          // TAL CUAL
                 CasoId: gblCaso.ID, Radicado: gblCaso.Title,
                 Importador: Trim(d.Importador), NIT: fnNormNIT(d.NIT),
-                DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title,
+                DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, Grupo: gblCaso.Grupo,
                 DepositoCodigo: depo.Codigo, DepositoNombre: depo.Title,
                 Estado: {Value: "Bloqueado"}, FechaBloqueo: Now(), EsperaOtrasDependencias: false
             }));
             Collect(BQ_Historial, {Title: "Registro", CasoId: gblCaso.ID, Radicado: gblCaso.Title, UsuarioCorreo: nfCorreo, Fecha: Now(),
                 Detalle: CountRows(docs) & " documento(s) · " & depo.Title & " · " & If(locNotificar, "se notifica por correo", "solo registro" & If(fnTiene(txtOficio.Value), " · oficio " & txtOficio.Value))});
-            // El flujo envía el correo al lugar (si CorreoDestino no está vacío) y los avisos de coordinación a otras dependencias.
+            // El flujo envía el correo al lugar (si CorreoDestino no está vacío), la SOLICITUD a la división si quien registra no es de ella
+            // (Director DSA CTG o Admin) y los avisos de coordinación a otras divisiones.
             BQ_NotificarBloqueo.Run(Text(gblCaso.ID));
             UpdateContext({locExito: true}),
             // si algo falla después de crear el encabezado, queda trazado y visible para el admin
@@ -200,6 +209,7 @@ With({
 // Regla: si el texto empieza por el prefijo del radicado («DSA» o «MIG») o está vacío → galCasos; si no → galDocsBusqueda (por documento).
 //   ¿Por qué? Buscar casos por un BL exigiría Filter(BQ_Casos, ID in idsDeDocumentos), que NO es delegable.
 // galCasos.Visible = IsBlank(txtBuscar.Value) || StartsWith(Upper(txtBuscar.Value), nfPrefijo) || StartsWith(Upper(txtBuscar.Value), "MIG")
+// Columna «División · GIT» en galerías: fnDivGit(ThisItem.DependenciaNombre, ThisItem.Grupo)
 // galCasos.Items
 SortByColumns(Filter(BQ_Casos,
     (IsBlank(txtBuscar.Value) || StartsWith(Title, Trim(txtBuscar.Value))) &&
@@ -236,6 +246,7 @@ UpdateContext({
     locAjeno: !nfVeTodo && gblCasoSel.DependenciaCodigo <> nfMiDependencia
 })
 // conSinAcceso.Visible = !locPuedeVer   (texto: «Este caso es de otra dependencia…»)   conDetalle.Visible = locPuedeVer
+// lblSolicitadoDirector.Visible = gblCasoSel.RegistradoPorRol = "Director" ; Text = "Solicitado por el Director DSA CTG (" & gblCasoSel.RegistradoPorNombre & ") a nombre de " & gblCasoSel.DependenciaNombre & ", que lo gestiona."
 // lblSoloLectura.Visible = locAjeno     («Caso de X. Lo ve porque comparte documentos con su dependencia. Solo lectura.»)
 // lblOrigen.Visible = !IsBlank(gblCasoSel.CasoOrigenId) ; Text = gblCasoSel.Origen.Value & " desde " & gblCasoSel.CasoOrigenRadicado
 // lblComunicacion.Text = If(fnTiene(gblCasoSel.CorreoDestino), "Correo desde el buzón a " & gblCasoSel.CorreoDestino, "Solo registro · oficio " & gblCasoSel.OficioRemision)
@@ -297,7 +308,7 @@ With({dest: cmbDepDestino.Selected, docs: ForAll(colSel As s, LookUp(colDocsCaso
     With({choques: Filter(ForAll(docs As d, {Doc: fnEtiqueta(d.Title, d.FMM), N: CountRows(Filter(
                 If(fnTiene(d.Title) && fnTiene(d.FMM), Filter(BQ_Documentos, Title = d.Title || FMM = d.FMM), fnTiene(d.Title), Filter(BQ_Documentos, Title = d.Title), Filter(BQ_Documentos, FMM = d.FMM)),
                 DependenciaCodigo = dest.Codigo && DepositoCodigo = gblCasoSel.DepositoCodigo && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal")))}), N > 0)},
-        If(IsBlank(dest), Notify("Seleccione la dependencia que asume la competencia.", NotificationType.Error),
+        If(IsBlank(dest), Notify("Seleccione la división que asume la competencia.", NotificationType.Error),
            Len(Trim(txtMotivoTraslado.Value)) < 5, Notify("Escriba el motivo del traslado (p. ej. «se surtió la nacionalización»).", NotificationType.Error),
            CountRows(choques) > 0, Notify(Concat(choques, Doc, ", ") & ": " & dest.Title & " ya lo tiene bloqueado en este lugar.", NotificationType.Error),
            // 1) caso nuevo para la dependencia destino (mismo lugar; el bloqueo sigue vigente, NO se escribe al lugar)
@@ -305,7 +316,7 @@ With({dest: cmbDepDestino.Selected, docs: ForAll(colSel As s, LookUp(colDocsCaso
                Title: "(asignando)", Anio: Year(Now()), DependenciaCodigo: dest.Codigo, DependenciaNombre: dest.Title,
                DepositoCodigo: gblCasoSel.DepositoCodigo, DepositoNombre: gblCasoSel.DepositoNombre, DepositoTipo: gblCasoSel.DepositoTipo,
                CorreoDestino: "", OficioRemision: gblCasoSel.OficioRemision, Estado: {Value: "Vigente"}, Origen: {Value: "Traslado de competencia"},
-               CasoOrigenId: gblCasoSel.ID, CasoOrigenRadicado: gblCasoSel.Title, FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title,
+               CasoOrigenId: gblCasoSel.ID, CasoOrigenRadicado: gblCasoSel.Title, FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title, RegistradoPorRol: nfRol,
                Observaciones: "Competencia trasladada por " & gblCasoSel.DependenciaNombre & " (" & gblCasoSel.Title & "): " & Trim(txtMotivoTraslado.Value),
                CantidadDocumentos: CountRows(docs), ResumenDocumentos: Concat(docs, fnEtiqueta(Title, FMM), "; ")}));
            Set(gblNuevo, Patch(BQ_Casos, gblNuevo, {Title: fnRadicado(gblNuevo.ID, gblNuevo.Anio), Consecutivo: fnConsecutivo(gblNuevo.ID, gblNuevo.Anio)}));
@@ -349,14 +360,15 @@ With({dest: cmbDestino.Selected, dep: cmbDepResponsable.Selected, zf: cmbDestino
            // 1) caso nuevo en el DESTINO (bloqueo al arribo), con correo al destino
            Set(gblNuevo, Patch(BQ_Casos, Defaults(BQ_Casos), {
                Title: "(asignando)", Anio: Year(Now()), DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title,
+               Grupo: If(dep.Codigo = gblCasoSel.DependenciaCodigo, gblCasoSel.Grupo, ""),
                DepositoCodigo: dest.Codigo, DepositoNombre: dest.Title, DepositoTipo: dest.Tipo.Value, CorreoDestino: dest.Correos,
                Estado: {Value: "Vigente"}, Origen: {Value: "Movilización"}, CasoOrigenId: gblCasoSel.ID, CasoOrigenRadicado: gblCasoSel.Title,
-               FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title,
+               FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title, RegistradoPorRol: nfRol,
                Observaciones: "Movilización autorizada desde " & gblCasoSel.DepositoNombre & " (" & gblCasoSel.Title & "). Bloquear al arribo. " & Trim(txtMotivoMovil.Value),
                CantidadDocumentos: CountRows(docs), ResumenDocumentos: Concat(docs, fnEtiqueta(Title, FMM), "; ")}));
            Set(gblNuevo, Patch(BQ_Casos, gblNuevo, {Title: fnRadicado(gblNuevo.ID, gblNuevo.Anio), Consecutivo: fnConsecutivo(gblNuevo.ID, gblNuevo.Anio)}));
            Collect(BQ_Documentos, ForAll(docs As d, {Title: d.Title, FMM: d.FMM, CasoId: gblNuevo.ID, Radicado: gblNuevo.Title, Importador: d.Importador, NIT: d.NIT,
-               DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, DepositoCodigo: dest.Codigo, DepositoNombre: dest.Title,
+               DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, Grupo: gblNuevo.Grupo, DepositoCodigo: dest.Codigo, DepositoNombre: dest.Title,
                Estado: {Value: "Bloqueado"}, FechaBloqueo: Now(), EsperaOtrasDependencias: false}));
            // 2) origen queda «Movilización autorizada» (y guarda el FMM si se digitó)
            ForAll(docs As d, Patch(BQ_Documentos, LookUp(BQ_Documentos, ID = d.ID), {Estado: {Value: "Movilización autorizada"}, FMM: d.FMM, FechaDesbloqueo: Now(),
@@ -463,9 +475,9 @@ With({
            With({fs: Filter(ok, CodigoDeposito = g.Value), depo: LookUp(nfDepositosActivos, Codigo = g.Value)},
                Collect(colCasosLote, Patch(BQ_Casos, Defaults(BQ_Casos), {
                    Title: "(asignando)", Anio: Year(Now()), DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title,
-                   DepositoCodigo: g.Value, DepositoNombre: depo.Title, DepositoTipo: depo.Tipo.Value, CorreoDestino: If(notificar, depo.Correos, ""),
+                   Grupo: fnGrupoPorDefecto(dep.Codigo), DepositoCodigo: g.Value, DepositoNombre: depo.Title, DepositoTipo: depo.Tipo.Value, CorreoDestino: If(notificar, depo.Correos, ""),
                    OficioRemision: Trim(txtOficioLote.Value), Estado: {Value: "Vigente"}, Origen: {Value: "Carga masiva"},
-                   FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title,
+                   FechaRegistro: Now(), RegistradoPorCorreo: nfCorreo, RegistradoPorNombre: nfUsuario.Title, RegistradoPorRol: nfRol,
                    Observaciones: Trim(txtObsLote.Value), CantidadDocumentos: CountRows(fs),
                    ResumenDocumentos: Concat(fs, fnEtiqueta(BL, FMM), "; "), LoteId: lote
                }))));
@@ -475,7 +487,7 @@ With({
                Collect(BQ_Documentos, ForAll(Filter(ok, CodigoDeposito = c.DepositoCodigo) As f, {
                    Title: f.BL, FMM: f.FMM, CasoId: c.ID, Radicado: rad,
                    Importador: f.Importador, NIT: fnNormNIT(f.NIT), Observacion: f.Observacion,
-                   DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, DepositoCodigo: c.DepositoCodigo, DepositoNombre: c.DepositoNombre,
+                   DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, Grupo: c.Grupo, DepositoCodigo: c.DepositoCodigo, DepositoNombre: c.DepositoNombre,
                    Estado: {Value: "Bloqueado"}, FechaBloqueo: Now(), EsperaOtrasDependencias: false}));
                Collect(BQ_Historial, {Title: "Registro", CasoId: c.ID, Radicado: rad, UsuarioCorreo: nfCorreo, Fecha: Now(),
                    Detalle: c.CantidadDocumentos & " documento(s) · " & c.DepositoNombre & If(notificar, " · se notifica por correo", " · solo registro") & " · lote " & lote})
@@ -497,7 +509,9 @@ With({
 // Cada pestaña: galería + formulario (frmUsuario, frmDeposito, frmDependencia, frmParametro) con Item = galX.Selected.
 // btnGuardarUsuario.OnSelect
 If(!IsMatch(txtCorreoUsuario.Value, Match.Email), Notify("Correo no válido.", NotificationType.Error),
-   cmbRolUsuario.Selected.Value = "Dependencia" && IsBlank(cmbDepUsuario.Selected), Notify("Los usuarios con rol Dependencia deben tener dependencia.", NotificationType.Error),
+   cmbRolUsuario.Selected.Value = "Dependencia" && IsBlank(cmbDepUsuario.Selected), Notify("Los usuarios con rol División deben tener división.", NotificationType.Error),
+   fnTiene(txtGrupoUsuario.Value) && IsBlank(LookUp(Filter(ForAll(Split(cmbDepUsuario.Selected.Grupos, ";"), {Grupo: Trim(Value)}), !IsBlank(Grupo)), Grupo = Trim(txtGrupoUsuario.Value))),
+       Notify("El GIT «" & txtGrupoUsuario.Value & "» no pertenece a la división elegida.", NotificationType.Error),
    SubmitForm(frmUsuario))
 //   frmUsuario: la tarjeta Correo guarda Lower(Trim(txtCorreoUsuario.Value)). Correo es ÚNICA en SharePoint → frmUsuario.OnFailure = Notify(frmUsuario.Error, NotificationType.Error)
 // btnGuardarDependencia.OnSelect (el correo recibe copias y avisos de coordinación: obligatorio)

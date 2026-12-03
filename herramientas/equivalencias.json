@@ -1,14 +1,14 @@
 {
   "$comentario": "Equivalencias para migrar Lista_Bloqueos → BQ_Casos/BQ_Documentos. Las claves se comparan en MAYÚSCULAS y sin tildes. Complete con los valores reales de las columnas de elección (el informe de migración lista los que falten).",
   "dependencias": {
-    "CARGA": "CARGA", "GIT CARGA": "CARGA",
-    "IMPO": "IMPO", "IMPORTACIONES": "IMPO", "GIT IMPORTACIONES": "IMPO",
-    "ZONA FRANCA": "ZF", "ZF": "ZF", "GIT ZONA FRANCA": "ZF",
-    "REGISTRO Y CONTROL": "RYC", "GIT REGISTRO Y CONTROL": "RYC",
-    "DESPACHO DOPA": "DOPA", "DOPA": "DOPA",
-    "CSI": "CSI", "GIT CSI": "CSI",
-    "DESPACHO DSA CARTAGENA": "DESP", "DESPACHO DSA": "DESP",
-    "ACCIONES DE CONTROL": "AC", "GIT ACCIONES DE CONTROL": "AC"
+    "$comentario": "Valor = CÓDIGO de división, opcionalmente «|GIT interno». CSI y Despacho DSA ya no existen: si aparecen, el informe los lista para decidir a qué división pasan.",
+    "CARGA": "CARGA", "GIT CARGA": "CARGA", "DIVISION DE CONTROL CARGA": "CARGA", "CONTROL CARGA": "CARGA",
+    "IMPO": "DOA|GIT Importaciones", "IMPORTACIONES": "DOA|GIT Importaciones", "GIT IMPORTACIONES": "DOA|GIT Importaciones",
+    "ZONA FRANCA": "DOA|GIT Zona Franca", "ZF": "DOA|GIT Zona Franca", "GIT ZONA FRANCA": "DOA|GIT Zona Franca",
+    "REGISTRO Y CONTROL": "DOA|GIT Registro y Control", "GIT REGISTRO Y CONTROL": "DOA|GIT Registro y Control",
+    "DESPACHO DOPA": "DOA", "DOPA": "DOA", "DIVISION DE OPERACION ADUANERA": "DOA", "OPERACION ADUANERA": "DOA",
+    "ACCIONES DE CONTROL": "DFLA|GIT Acciones de Control", "GIT ACCIONES DE CONTROL": "DFLA|GIT Acciones de Control",
+    "DIVISION DE FISCALIZACION Y LIQUIDACION ADUANERA": "DFLA", "FISCALIZACION": "DFLA"
   },
   "estados": {
     "BLOQUEADO": "Bloqueado", "BLOQUEO": "Bloqueado", "ACTIVO": "Bloqueado",

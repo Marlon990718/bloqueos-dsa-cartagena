@@ -71,10 +71,12 @@
       if (!s) return false;
       const admin = s.Rol === "Admin";
       const dep = s.Rol === "Dependencia";
+      // Director DSA CTG: acceso amplio (registra a nombre de cualquier división, ve y gestiona todo), sin catálogos.
+      const director = s.Rol === "Director";
       switch (accion) {
-        case "registrar": case "masiva": return admin || dep;
-        case "gestionar": return admin || (dep && !!caso && caso.DependenciaCodigo === s.DependenciaCodigo);
-        case "verTodo": return admin || s.Rol === "Consulta";
+        case "registrar": case "masiva": return admin || dep || director;
+        case "gestionar": return admin || director || (dep && !!caso && caso.DependenciaCodigo === s.DependenciaCodigo);
+        case "verTodo": return admin || director || s.Rol === "Consulta";
         case "admin": return admin;
         default: return false;
       }
@@ -88,13 +90,19 @@
     dependenciasPermitidas() {
       const activas = Datos.filtrar("BQ_Dependencias", (d) => d.Activo).sort((a, b) => a.Title.localeCompare(b.Title));
       if (!R.sesion) return [];
-      if (R.sesion.Rol === "Admin") return activas;
+      if (R.sesion.Rol === "Admin" || R.sesion.Rol === "Director") return activas;
       return activas.filter((d) => d.Codigo === R.sesion.DependenciaCodigo);
     },
     depositosActivos() { return Datos.filtrar("BQ_Depositos", (d) => d.Activo).sort((a, b) => a.Title.localeCompare(b.Title)); },
     deposito(codigo) { return Datos.lookup("BQ_Depositos", (d) => d.Codigo === codigo); },
     esZonaFranca(codigo) { const d = R.deposito(codigo); return !!d && d.Tipo === "Zona franca"; },
     dependencia(codigo) { return Datos.lookup("BQ_Dependencias", (d) => d.Codigo === codigo); },
+    /** GIT internos de una división (texto separado por «;»). Solo informativos: no van en los correos a los lugares. */
+    gruposDe(codigo) { const d = R.dependencia(codigo); return String((d && d.Grupos) || "").split(";").map((g) => g.trim()).filter(Boolean); },
+    /** «División · GIT» para mostrar dentro de la app. */
+    divGit(o) { return o ? `${o.DependenciaNombre}${R.tiene(o.Grupo) ? " · " + o.Grupo : ""}` : ""; },
+    /** GIT que se propone al registrar: el del usuario si es de esa división. */
+    grupoPorDefecto(depCodigo) { const s = R.sesion; return s && s.DependenciaCodigo === depCodigo && R.gruposDe(depCodigo).includes(s.Grupo) ? s.Grupo : ""; },
     /** Correo de la dependencia (o, si no tiene, de sus usuarios activos): recibe copias y avisos de coordinación. */
     correosDependencia(codigo) {
       const d = R.dependencia(codigo);
@@ -162,8 +170,9 @@
     validarCaso(d) {
       const e = [];
       const deps = R.dependenciasPermitidas().map((x) => x.Codigo);
-      if (!d.DependenciaCodigo) e.push("Seleccione la dependencia que ordena el bloqueo.");
-      else if (!deps.includes(d.DependenciaCodigo)) e.push("No puede registrar bloqueos para esa dependencia.");
+      if (!d.DependenciaCodigo) e.push("Seleccione la división que ordena el bloqueo.");
+      else if (!deps.includes(d.DependenciaCodigo)) e.push("No puede registrar bloqueos para esa división.");
+      else if (R.tiene(d.Grupo) && !R.gruposDe(d.DependenciaCodigo).includes(d.Grupo)) e.push(`El GIT «${d.Grupo}» no pertenece a esa división.`);
       const depo = d.DepositoCodigo ? R.deposito(d.DepositoCodigo) : null;
       if (!d.DepositoCodigo) e.push("Seleccione el puerto, depósito o zona franca.");
       else if (!depo || !depo.Activo) e.push(`El lugar «${d.DepositoCodigo}» no existe o está inactivo.`);
@@ -186,16 +195,16 @@
     },
 
     /** Crea encabezado + radicado + documentos (sin validar: lo usan registrar, carga masiva, traslado y movilización). */
-    crearCaso({ dep, depo, correoDestino = "", oficio = "", observaciones = "", origen, casoOrigen = null, loteId = "", adjuntos = [], docs }) {
+    crearCaso({ dep, grupo = "", depo, correoDestino = "", oficio = "", observaciones = "", origen, casoOrigen = null, loteId = "", adjuntos = [], docs }) {
       const s = R.sesion;
       let caso = Datos.crear("BQ_Casos", {
         Title: "(asignando)", Anio: new Date().getFullYear(), Consecutivo: null,
-        DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title,
+        DependenciaCodigo: dep.Codigo, DependenciaNombre: dep.Title, Grupo: grupo || "",
         DepositoCodigo: depo.Codigo, DepositoNombre: depo.Title, DepositoTipo: depo.Tipo || "",
         CorreoDestino: correoDestino, OficioRemision: String(oficio || "").trim(),
         Estado: "Vigente", Origen: origen,
         CasoOrigenId: casoOrigen ? casoOrigen.ID : null, CasoOrigenRadicado: casoOrigen ? casoOrigen.Title : "",
-        FechaRegistro: R.ahora(), RegistradoPorCorreo: s.Correo, RegistradoPorNombre: s.Title,
+        FechaRegistro: R.ahora(), RegistradoPorCorreo: s.Correo, RegistradoPorNombre: s.Title, RegistradoPorRol: s.Rol,
         Observaciones: String(observaciones || "").trim(),
         CantidadDocumentos: docs.length, ResumenDocumentos: docs.map(R.etiqueta).join("; "),
         LoteId: loteId, Adjuntos: adjuntos.map((a) => ({ nombre: a.nombre, tamano: a.tamano })),
@@ -205,7 +214,7 @@
       docs.forEach((x) => Datos.crear("BQ_Documentos", {
         Title: R.tal(R.blDe(x)), FMM: R.tal(x.FMM), CasoId: caso.ID, Radicado: caso.Title,
         Importador: String(x.Importador || "").trim(), NIT: R.normNIT(x.NIT),
-        DependenciaCodigo: caso.DependenciaCodigo, DependenciaNombre: caso.DependenciaNombre,
+        DependenciaCodigo: caso.DependenciaCodigo, DependenciaNombre: caso.DependenciaNombre, Grupo: caso.Grupo,
         DepositoCodigo: caso.DepositoCodigo, DepositoNombre: caso.DepositoNombre,
         Estado: x.Estado || "Bloqueado", FechaBloqueo: x.FechaBloqueo || caso.FechaRegistro, FechaDesbloqueo: "",
         DesbloqueoTemporalHasta: x.DesbloqueoTemporalHasta || "", MotivoDesbloqueo: "", DesbloqueadoPorCorreo: "",
@@ -222,7 +231,7 @@
       const depo = R.deposito(d.DepositoCodigo);
       const docs = d.Documentos.filter((x) => R.tiene(x.BL) || R.tiene(x.FMM));
       const caso = R.crearCaso({
-        dep: R.dependencia(d.DependenciaCodigo), depo,
+        dep: R.dependencia(d.DependenciaCodigo), grupo: R.tiene(d.Grupo) ? d.Grupo : R.grupoPorDefecto(d.DependenciaCodigo), depo,
         correoDestino: d.Notificar ? R.correos(depo.Correos).join("; ") : "",
         oficio: d.OficioRemision, observaciones: d.Observaciones, adjuntos: d.Adjuntos || [],
         origen: opciones.loteId ? "Carga masiva" : "Registro", loteId: opciones.loteId || "", docs,
@@ -241,7 +250,7 @@
       if (!docs.length) throw new ErrorValidacion(["Seleccione al menos un documento."]);
       const caso = Datos.porId("BQ_Casos", docs[0].CasoId);
       if (docs.some((d) => d.CasoId !== caso.ID)) throw new ErrorValidacion(["Los documentos deben ser del mismo caso."]);
-      if (!R.puede("gestionar", caso)) throw new ErrorValidacion([`Solo la dependencia que bloqueó (o el administrador) puede ${verbo}.`]);
+      if (!R.puede("gestionar", caso)) throw new ErrorValidacion([`Solo la división que bloqueó (o el Director DSA CTG o el administrador) puede ${verbo}.`]);
       return { docs, caso };
     },
     desbloquear(docIds, { tipo, hasta, motivo }) {
@@ -345,7 +354,7 @@
       });
       if (e.length) throw new ErrorValidacion(e);
       const nuevo = R.crearCaso({
-        dep, depo: dest, correoDestino: R.correos(dest.Correos).join("; "), origen: "Movilización", casoOrigen: caso,
+        dep, grupo: dep.Codigo === caso.DependenciaCodigo ? caso.Grupo : "", depo: dest, correoDestino: R.correos(dest.Correos).join("; "), origen: "Movilización", casoOrigen: caso,
         observaciones: `Movilización autorizada desde ${caso.DepositoNombre} (${caso.Title}). Bloquear al arribo. ${motivo.trim()}`,
         docs: docs.map((d) => ({ BL: d.Title, FMM: R.tal(FMM[d.ID]) || d.FMM, Importador: d.Importador, NIT: d.NIT, Observacion: d.Observacion })),
       });
@@ -404,8 +413,8 @@
       return res;
     },
     /** Agrupa por lugar: UN caso y UN correo por depósito (no 10 correos para 10 BL). */
-    registrarLote(filas, { DependenciaCodigo, Notificar, OficioRemision, Observaciones, Adjuntos }) {
-      if (!R.puede("masiva")) throw new ErrorValidacion(["La carga masiva es solo para las dependencias y el administrador."]);
+    registrarLote(filas, { DependenciaCodigo, Grupo, Notificar, OficioRemision, Observaciones, Adjuntos }) {
+      if (!R.puede("masiva")) throw new ErrorValidacion(["La carga masiva es solo para las divisiones, el Director y el administrador."]);
       const validas = R.validarLote(filas, DependenciaCodigo).filter((f) => f.ok);
       if (!validas.length) throw new ErrorValidacion(["No hay filas válidas para registrar."]);
       const d = new Date();
@@ -415,7 +424,7 @@
       validas.forEach((f) => (grupos[f.CodigoDeposito] = grupos[f.CodigoDeposito] || []).push(f));
       // validar todos los casos antes de crear el primero (todo o nada)
       const casosDatos = Object.entries(grupos).map(([cod, fs]) => ({
-        DependenciaCodigo, DepositoCodigo: cod, Notificar, OficioRemision, Adjuntos, Observaciones,
+        DependenciaCodigo, Grupo, DepositoCodigo: cod, Notificar, OficioRemision, Adjuntos, Observaciones,
         Documentos: fs.map((f) => ({ BL: f.BL, FMM: f.FMM, Importador: f.Importador, NIT: f.NIT, Observacion: f.Observacion })),
       }));
       const errores = casosDatos.flatMap((c) => R.validarCaso(c).map((m) => `${c.DepositoCodigo}: ${m}`));
@@ -442,10 +451,12 @@
       if (lista !== "BQ_Parametros" && !String(valores[clave] || "").trim()) e.push(`El campo ${clave} es obligatorio.`);
       if (lista === "BQ_Usuarios") {
         if (!correoOk(valores.Correo)) e.push("Correo no válido.");
-        if (valores.Rol === "Dependencia" && !valores.DependenciaCodigo) e.push("Los usuarios con rol Dependencia deben tener dependencia.");
+        if (valores.Rol === "Dependencia" && !valores.DependenciaCodigo) e.push("Los usuarios con rol División deben tener división.");
+        if (valores.Rol !== "Dependencia") { valores.DependenciaCodigo = ""; valores.Grupo = ""; }
+        if (R.tiene(valores.Grupo) && !R.gruposDe(valores.DependenciaCodigo).includes(valores.Grupo)) e.push(`El GIT «${valores.Grupo}» no pertenece a la división elegida.`);
       }
       if (lista === "BQ_Depositos" && R.correos(valores.Correos).some((c) => !correoOk(c))) e.push("Hay correos no válidos.");
-      if (lista === "BQ_Dependencias" && !correoOk(valores.Correo)) e.push("Indique un correo válido para la dependencia (recibe copias y avisos de coordinación).");
+      if (lista === "BQ_Dependencias" && !correoOk(valores.Correo)) e.push("Indique un correo válido para la división (recibe copias, solicitudes del Director y avisos de coordinación).");
       const dup = Datos.lookup(lista, (x) => String(x[clave]).toLowerCase() === String(valores[clave]).toLowerCase() && x.ID !== Number(id));
       if (dup) e.push(`Ya existe un registro con ${clave} «${valores[clave]}».`);
       if (e.length) throw new ErrorValidacion(e);
@@ -505,8 +516,26 @@ ${caso.Observaciones ? `<p><b>Observaciones:</b> ${esc(caso.Observaciones).repla
 ${Flujo.pie(caso)}`,
         }));
       }
+      enviados.push(...Flujo.avisarSolicitud(caso, docs));
       enviados.push(...Flujo.coordinarBloqueo(caso, docs));
       return enviados;
+    },
+    /** Si quien registra NO es de la división (Director DSA CTG o administrador), se le notifica a la división para que lo gestione. */
+    avisarSolicitud(caso, docs) {
+      const quien = R.usuario(caso.RegistradoPorCorreo);
+      if (!quien || quien.DependenciaCodigo === caso.DependenciaCodigo) return [];
+      const rol = quien.Rol === "Director" ? "el Director DSA CTG" : "la administración de la app";
+      return [Flujo.enviar({
+        para: R.correosDependencia(caso.DependenciaCodigo), cc: [caso.RegistradoPorCorreo],
+        asunto: `[BLOQUEO SOLICITADO] ${caso.Title} · ${rol === "el Director DSA CTG" ? "Director DSA CTG" : "Administración"} → ${caso.DependenciaNombre}`, tipo: "Solicitud", caso,
+        html: `<p>Equipo de <b>${esc(caso.DependenciaNombre)}</b>${R.tiene(caso.Grupo) ? ` (${esc(caso.Grupo)})` : ""}:</p>
+<p><b>${esc(caso.RegistradoPorNombre)}</b> (${rol}) registró el bloqueo <b>${esc(caso.Title)}</b> en <b>${esc(caso.DepositoNombre)}</b> a nombre de su división.
+<b>Ustedes lo gestionan</b> desde la app (desbloqueo, traslado de competencia o movilización).
+${R.tiene(caso.CorreoDestino) ? "El lugar ya fue notificado desde el buzón de bloqueos." : `No se envió correo al lugar (solo registro${caso.OficioRemision ? ", oficio " + esc(caso.OficioRemision) : ""}).`}</p>
+${Flujo.tablaDocs(docs)}
+${caso.Observaciones ? `<p><b>Observaciones:</b> ${esc(caso.Observaciones).replace(/\n/g, "<br>")}</p>` : ""}
+${Flujo.pie(caso)}`,
+      })];
     },
     /** Si otra dependencia ya tenía bloqueado alguno de los documentos: aviso a ella y a la nueva. */
     coordinarBloqueo(caso, docs) {

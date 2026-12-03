@@ -1,4 +1,4 @@
-# Flujos de Power Automate — Bloqueos DSA Cartagena v2.1
+# Flujos de Power Automate — Bloqueos DSA Cartagena v2.2
 
 Cinco flujos de nube, todos con **conectores estándar** (SharePoint y Office 365 Outlook): no requieren licencia premium.
 En el prototipo están simulados en `app/js/reglas.js` → objeto `Flujo` (mismos asuntos, destinatarios y cuerpos de correo);
@@ -6,7 +6,7 @@ la bandeja «Correos enviados» del prototipo muestra exactamente lo que cada fl
 
 | Flujo | Lo llama | Qué hace |
 |---|---|---|
-| `BQ_NotificarBloqueo` | Nuevo bloqueo, Carga masiva | Correo de bloqueo al lugar (si no es «Solo registro») y **avisos de coordinación** si otra dependencia ya tenía el documento. |
+| `BQ_NotificarBloqueo` | Nuevo bloqueo, Carga masiva | Correo de bloqueo al lugar (si no es «Solo registro»), **solicitud a la división** cuando registra el Director DSA CTG (o el Admin) y **avisos de coordinación** si otra división ya tenía el documento. |
 | `BQ_NotificarDesbloqueo` | Detalle del caso | Desbloqueo total (con **espera** entre dependencias), temporal y restablecimiento. |
 | `BQ_TrasladoCompetencia` | Detalle del caso | Aviso a la dependencia que asume la competencia (copia a la que entrega). |
 | `BQ_Movilizacion` | Detalle del caso | Al origen: «permita la salida solo con destino a…». Al destino: «bloquee al arribo». |
@@ -73,6 +73,7 @@ escriba en `BQ_Historial` «Error de correo» con `outputs('Enviar…')?['body/e
 | 1.2 | Obtener elementos `BQ_Documentos` | `CasoId eq @{ID}` · Orden `ID` · tabla HTML (pieza B) |
 | 1.3 | Condición | `empty(trim(coalesce(CorreoDestino,'')))` = `false` |
 | 1.3.Sí | Enviar desde buzón compartido (V2) | Para `CorreoDestino` · CC `RegistradoPorCorreo` + correo de la dependencia (pieza A) · Importancia Alta · historial (pieza D) |
+| 1.3b | Condición: **solicitud del Director** | `RegistradoPorRol` distinto de `Dependencia` (Director o Admin). **Sí** → *Enviar desde buzón compartido* a la división (pieza A), CC `RegistradoPorCorreo`, asunto `[BLOQUEO SOLICITADO] @{Title} · Director DSA CTG → @{DependenciaNombre}`, cuerpo abajo · historial «Correo · Solicitud». |
 | 1.4 | Aplicar a cada uno (documentos de 1.2) | **Coordinación**: coincidencias (pieza C) con `and CasoId ne @{ID} and DependenciaCodigo ne '@{DependenciaCodigo}'` → *Anexar a variable de matriz* `varPares` cada coincidencia |
 | 1.5 | Condición | `length(variables('varPares'))` > 0 |
 | 1.5.Sí a | *Seleccionar* `DependenciaCodigo` de `varPares` → `union(x, x)` → Aplicar a cada uno | Por **cada dependencia que ya lo tenía**: *Filtrar matriz* sus pares → correo «[COORDINACIÓN] … también bloqueó documentos de …» a su correo (pieza A) + historial en **su** caso («Coordinación»). |
@@ -92,7 +93,12 @@ los siguientes documentos y la mercancía amparada en ellos, hasta nueva comunic
 Este mensaje se envía desde el buzón de bloqueos de la DSA Cartagena. Responda a este mismo buzón.</p>
 ```
 
-**Coordinación — a la dependencia que ya lo tenía:**
+**Solicitud del Director — a la división:**
+«**{nombre}** (el Director DSA CTG) registró el bloqueo **{radicado}** en **{lugar}** a nombre de su división. **Ustedes lo gestionan**
+desde la app (desbloqueo, traslado de competencia o movilización). {El lugar ya fue notificado | No se envió correo al lugar (solo registro, oficio …)}.»
++ tabla + observaciones. Este correo es interno: puede decir el **GIT** (`Grupo`). El correo al lugar **nunca** incluye el GIT: solo el nombre de la división.
+
+**Coordinación — a la división que ya lo tenía:**
 «**{nueva}** registró el bloqueo **{radicado}** ({lugar}) sobre documentos que ustedes ya tienen bloqueados. Tengan en cuenta su
 actuación: el depósito solo recibirá el desbloqueo cuando **todas** las dependencias lo hayan desbloqueado en ese lugar.» + tabla
 con *Su radicado* y *Lugar*.

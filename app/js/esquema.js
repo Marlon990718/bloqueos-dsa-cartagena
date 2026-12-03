@@ -1,7 +1,7 @@
 /* GENERADO por herramientas/generar_artefactos.py desde modelo/esquema.json — no editar a mano. */
 window.ESQUEMA = {
  "$comentario": "FUENTE ÚNICA del modelo de datos de Bloqueos DSA Cartagena v2. Si cambia algo aquí, ejecutar: python -X utf8 herramientas/generar_artefactos.py",
- "version": "2.1.1-propuesta",
+ "version": "2.2.0-propuesta",
  "sitio": "https://<inquilino>.sharepoint.com/sites/<sitio>",
  "parametros": {
   "BuzonBloqueos": "bloqueos.cartagena@ejemplo.test",
@@ -18,8 +18,13 @@ window.ESQUEMA = {
   },
   {
    "codigo": "Dependencia",
-   "nombre": "Dependencia (grupo / división)",
-   "descripcion": "Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU dependencia, sin aprobaciones. Ve solo los de su dependencia y los de otras cuando comparten un mismo documento."
+   "nombre": "División",
+   "descripcion": "Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU división, sin aprobaciones. Ve solo los de su división y los de otras cuando comparten un mismo documento. El GIT del usuario es solo informativo."
+  },
+  {
+   "codigo": "Director",
+   "nombre": "Director DSA CTG",
+   "descripcion": "Acceso amplio: solicita bloqueos a nombre de cualquier división (se le notifica a la división para que lo gestione), ve todos los bloqueos y puede actuar sobre cualquiera. No administra catálogos."
   },
   {
    "codigo": "Consulta",
@@ -89,9 +94,15 @@ window.ESQUEMA = {
     },
     {
      "interno": "DependenciaNombre",
-     "mostrar": "Dependencia",
+     "mostrar": "División",
      "tipo": "Text",
      "requerida": true
+    },
+    {
+     "interno": "Grupo",
+     "mostrar": "GIT (interno)",
+     "tipo": "Text",
+     "nota": "Subcategoría de la división (p. ej. GIT Importaciones). Solo informativo para quien consulta: NO va en los correos al puerto, depósito o zona franca."
     },
     {
      "interno": "DepositoCodigo",
@@ -170,6 +181,12 @@ window.ESQUEMA = {
      "interno": "RegistradoPorNombre",
      "mostrar": "Registrado por",
      "tipo": "Text"
+    },
+    {
+     "interno": "RegistradoPorRol",
+     "mostrar": "Rol de quien registró",
+     "tipo": "Text",
+     "nota": "«Director» cuando el Director DSA CTG solicita el bloqueo a nombre de una división (se le notifica a la división)."
     },
     {
      "interno": "Observaciones",
@@ -252,8 +269,14 @@ window.ESQUEMA = {
     },
     {
      "interno": "DependenciaNombre",
-     "mostrar": "Dependencia",
+     "mostrar": "División",
      "tipo": "Text"
+    },
+    {
+     "interno": "Grupo",
+     "mostrar": "GIT (interno)",
+     "tipo": "Text",
+     "nota": "Copiado del caso. Solo informativo."
     },
     {
      "interno": "DepositoCodigo",
@@ -368,7 +391,7 @@ window.ESQUEMA = {
   {
    "nombre": "BQ_Dependencias",
    "titulo": "Dependencias",
-   "descripcion": "Catálogo de dependencias que pueden ordenar bloqueos. Su correo recibe las notificaciones de coordinación entre dependencias.",
+   "descripcion": "Catálogo de divisiones que pueden ordenar bloqueos (Control Carga, Operación Aduanera, Fiscalización y Liquidación Aduanera). Su correo recibe las copias, las solicitudes del Director y los avisos de coordinación.",
    "columnas": [
     {
      "interno": "Title",
@@ -386,10 +409,16 @@ window.ESQUEMA = {
     },
     {
      "interno": "Correo",
-     "mostrar": "Correo de la dependencia",
+     "mostrar": "Correo de la división",
      "tipo": "Text",
      "requerida": true,
-     "nota": "Buzón del grupo o del jefe. Recibe copia de sus bloqueos y los avisos de coordinación."
+     "nota": "Buzón de la división. Recibe copia de sus bloqueos, las solicitudes del Director y los avisos de coordinación."
+    },
+    {
+     "interno": "Grupos",
+     "mostrar": "GIT internos",
+     "tipo": "Note",
+     "nota": "GIT de la división separados por «;» (p. ej. GIT Importaciones; GIT Registro y Control; GIT Zona Franca). Solo informativos."
     },
     {
      "interno": "Activo",
@@ -430,7 +459,13 @@ window.ESQUEMA = {
      "mostrar": "Dependencia (código)",
      "tipo": "Text",
      "indexada": true,
-     "nota": "Obligatoria para el rol Dependencia. Vacía para Admin y Consulta (ven todo)."
+     "nota": "Obligatoria para el rol División. Vacía para Admin, Director y Consulta (ven todo)."
+    },
+    {
+     "interno": "Grupo",
+     "mostrar": "GIT (interno)",
+     "tipo": "Text",
+     "nota": "Opcional: uno de los GIT de su división. Se propone al registrar."
     },
     {
      "interno": "Activo",
@@ -507,7 +542,7 @@ window.ESQUEMA = {
   "columnas": {
    "BL (DOCUMENTO_TRANSPORTE)": "BQ_Documentos.Title, tal cual (sin normalizar)",
    "CodDeposito (CODIGO_DEPOSITO)": "BQ_Casos.DepositoCodigo (se cruza con BQ_Depositos; si no existe queda «SIN-CATALOGO»)",
-   "GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección)": "BQ_Casos.DependenciaCodigo / DependenciaNombre (tabla de equivalencias en herramientas/equivalencias.json)",
+   "GrupoBloqueo (DIVISION-GIT_BLOQUEO, elección)": "BQ_Casos.DependenciaCodigo / DependenciaNombre / Grupo (división y GIT, tabla de equivalencias en herramientas/equivalencias.json)",
    "UsuarioBloqueo (FUNCIONARIO_BLOQUEO, persona)": "BQ_Casos.RegistradoPorCorreo / RegistradoPorNombre",
    "Estado_Doc_Transporte (ESTADO_BLOQUEO, elección)": "BQ_Documentos.Estado (equivalencias)",
    "FechaBloqueo": "BQ_Documentos.FechaBloqueo y BQ_Casos.FechaRegistro",
