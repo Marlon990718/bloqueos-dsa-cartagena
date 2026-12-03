@@ -25,7 +25,7 @@ La app y la lista actuales siguen funcionando hasta el día del cambio; después
 
 ## Fase 0 — Preparación (1 semana, en paralelo)
 
-1. **Revisar** `docs/PENDIENTES.md` (P1: varios lugares a la vez; catálogos reales).
+1. **Revisar** `docs/PENDIENTES.md` (decisiones D1–D7; catálogos reales). Confirmado: un caso = un solo lugar.
 2. **Pedir a TI**:
    - Buzón compartido «Bloqueos Cartagena» y permiso **Enviar como** para la cuenta de servicio.
    - Grupo de seguridad de Microsoft 365 «App Bloqueos DSA» con todos los usuarios de la app.

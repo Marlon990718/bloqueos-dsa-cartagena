@@ -117,6 +117,10 @@ Ej.: mercancía bloqueada en puerto que se autoriza a salir **solo** hacia la Zo
   «[BLOQUEO AL ARRIBO] … apenas arribe, bloquéela».
 - Requisitos: ambos lugares con correo; ninguna otra dependencia retiene el documento en el origen.
 
+### Un bloqueo, un solo lugar (confirmado el 2026-12-03)
+Un caso va a **un único** puerto, depósito o zona franca (así funciona ya «Nuevo bloqueo»: se elige un solo lugar). Si la mercancía
+debe ir a otro lugar se usa **Autorizar movilización**; en la carga masiva, las filas de lugares distintos generan casos distintos.
+
 ---
 
 ## Dónde quedó cada cosa

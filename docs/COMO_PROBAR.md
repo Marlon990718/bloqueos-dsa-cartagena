@@ -47,5 +47,4 @@ Para cambiar de usuario: abajo a la izquierda, **Cambiar de usuario**.
 - ¿El aviso y los correos de coordinación dicen lo que necesitan las dependencias?
 - ¿Está bien que el desbloqueo temporal y la movilización **no** se permitan mientras otra dependencia retenga el documento?
 - ¿El traslado de competencia debe ser directo o la dependencia que recibe debe aceptarlo?
-- ¿Un mismo bloqueo debería poder ir a **varios lugares a la vez**?
 - Cualquier error que veas (si puedes, con una captura de pantalla).

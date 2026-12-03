@@ -10,6 +10,7 @@
 | P11 | Roles | Admin, Dependencia, Consulta. Sin Jefe/Designado ni aprobaciones. |
 | — | Normalización del BL | **No se normaliza**. Se compara exacto (sin distinguir mayúsculas, como SharePoint). |
 | — | Mismo documento | Mismo BL **o** mismo FMM. |
+| P1 | ¿Un bloqueo puede ir a varios lugares a la vez? | **No** (confirmado el 2026-12-03). **Un caso = un solo puerto, depósito o zona franca**. Si la mercancía pasa a otro lugar se usa **Autorizar movilización**, que crea un caso nuevo en el destino. |
 
 ## Decisiones de diseño tomadas al implementar (confirmar si no se está de acuerdo)
 
@@ -27,7 +28,6 @@
 
 | # | Pregunta | Supuesto actual | Si se decide otra cosa |
 |---|---|---|---|
-| **P1** | **¿Un bloqueo puede ir a varios lugares al mismo tiempo?** | **Un caso = un lugar.** Para dos lugares: dos casos (o carga masiva, que crea un caso y un correo por lugar). | Opción A: elegir varios lugares en «Nuevo bloqueo» y crear un caso por lugar con los mismos documentos — solo pantalla. |
 | P2 | ¿«Solo registro» debe dejar constancia por correo? | No envía nada al lugar (sí avisos de coordinación si aplica). | Correo «Constancia de registro» al buzón. |
 | P5 | Desbloqueo temporal vencido | Alerta en Inicio y en el flujo diario; la dependencia restablece a mano. | Restablecer automáticamente y notificar al lugar. |
 | P7 | Lista final de dependencias, códigos y **correos** | 7 dependencias ficticias. | Administración → Dependencias. |

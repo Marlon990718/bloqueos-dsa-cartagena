@@ -45,4 +45,4 @@ python -X utf8 herramientas/migrar_datos.py tests/ejemplo_lista_bloqueos.csv sal
 
 ## Pendientes por decidir
 
-Ver `docs/PENDIENTES.md`. El principal: **¿un bloqueo puede ir a varios lugares a la vez?** (P1). Hoy: un caso por lugar.
+Ver `docs/PENDIENTES.md`. Confirmado: **un bloqueo va a un solo puerto, depósito o zona franca** (para otro destino se usa la movilización).
