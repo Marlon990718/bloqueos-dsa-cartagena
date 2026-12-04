@@ -4,13 +4,14 @@
   const { esc, ico, iniciales, toast } = UI;
   const vistas = {};
 
+  // v2.3: menos pantallas. «Bloqueos» reúne lo que antes era Inicio; la trazabilidad se ve en el detalle de cada caso;
+  // «Correos enviados» (bandeja simulada del buzón) solo la ve el Administrador.
   const MENU = [
-    { ruta: "inicio", texto: "Inicio", icono: "inicio" },
+    { ruta: "bloqueos", texto: "Bloqueos", icono: "lista", titulo: "caso(s) vencido(s): más de 5 días hábiles",
+      contador: () => Datos.filtrar("BQ_Casos", (c) => c.Estado === "Vigente" && (!Reglas.miDependencia() || c.DependenciaCodigo === Reglas.miDependencia()) && Reglas.semaforo(c).color === "rojo").length },
     { ruta: "nuevo", texto: "Nuevo bloqueo", icono: "nuevo", permiso: "registrar" },
     { ruta: "masiva", texto: "Carga masiva", icono: "capas", permiso: "masiva" },
-    { ruta: "bloqueos", texto: "Bloqueos", icono: "lista", contador: () => Reglas.miDependencia() ? Datos.filtrar("BQ_Documentos", (d) => d.DependenciaCodigo === Reglas.miDependencia() && Reglas.VIGENTES.includes(d.Estado) && Reglas.retenedores(d).length).length : 0, titulo: "documentos compartidos con otra dependencia" },
-    { ruta: "trazabilidad", texto: "Trazabilidad", icono: "traza" },
-    { ruta: "correos", texto: "Correos enviados", icono: "correo" },
+    { ruta: "correos", texto: "Correos enviados", icono: "correo", permiso: "admin" },
     { ruta: "admin", texto: "Administración", icono: "ajustes", permiso: "admin" },
   ];
 
@@ -19,7 +20,7 @@
     ir(ruta) { if (location.hash === "#/" + ruta) App.render(); else location.hash = "#/" + ruta; },
     ruta() {
       const [r, ...resto] = location.hash.replace(/^#\/?/, "").split("/");
-      return { r: r || "inicio", p: decodeURIComponent(resto.join("/")) };
+      return { r: r || "bloqueos", p: decodeURIComponent(resto.join("/")) };
     },
 
     iniciar() {
@@ -69,7 +70,7 @@
       app.querySelectorAll("[data-correo]").forEach((b) => b.onclick = () => {
         Reglas.iniciarSesion(b.dataset.correo);
         sessionStorage.setItem("bqdsa_usuario", b.dataset.correo);
-        location.hash = "#/inicio";
+        location.hash = "#/bloqueos";
         App.render();
       });
       app.querySelector("#reiniciar").onclick = () => { Semilla.cargar(); toast("Datos de ejemplo restablecidos."); App.login(); };
@@ -85,7 +86,8 @@
       if (!u) { App.salir(); return; }
       Reglas.sesion = u;
       const { r, p } = App.ruta();
-      const item = MENU.find((m) => m.ruta === r) || (r === "caso" ? MENU.find((m) => m.ruta === "bloqueos") : null);      const app = document.getElementById("app");
+      const item = MENU.find((m) => m.ruta === r) || (["caso", "inicio"].includes(r) ? MENU.find((m) => m.ruta === "bloqueos") : null);
+      const app = document.getElementById("app");
       app.className = "con-sesion";
       const dep = u.DependenciaCodigo ? Reglas.dependencia(u.DependenciaCodigo) : null;
       const rol = ESQUEMA.roles.find((x) => x.codigo === u.Rol);
@@ -117,12 +119,12 @@
       app.querySelector("#buscador").onsubmit = (e) => {
         e.preventDefault();
         const v = app.querySelector("#buscar-bl").value;   // sin recortar: el BL se busca tal como se escribió
-        if (Reglas.tiene(v)) App.ir("trazabilidad/" + encodeURIComponent(v));
+        if (Reglas.tiene(v)) App.ir("bloqueos/" + encodeURIComponent(v));
       };
       const cont = app.querySelector("#contenido");
       const fn = vistas[r];
       if (!fn || (item && item.permiso && !Reglas.puede(item.permiso))) {
-        cont.innerHTML = UI.vacio("candado", "No tiene acceso a esta sección", `<a href="#/inicio">Volver al inicio</a>`);
+        cont.innerHTML = UI.vacio("candado", "No tiene acceso a esta sección", `<a href="#/bloqueos">Volver a Bloqueos</a>`);
         return;
       }
       try { fn(cont, p); }

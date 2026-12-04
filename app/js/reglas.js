@@ -130,6 +130,47 @@
       if (doc.Estado === "Desbloqueado" && doc.EsperaOtrasDependencias) return "En espera";
       return doc.Estado;
     },
+    // ------------------------------------------------------------------ semáforo (plazo de resolución en días hábiles)
+    /** Fecha local AAAA-MM-DD de una fecha ISO (Power Fx: DateValue / Text(f, "yyyy-mm-dd")). */
+    fechaLocal(iso) {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    },
+    /** Festivos del parámetro «Festivos» (AAAA-MM-DD separados por «;»). Power Fx: nfFestivos. */
+    festivos() { return new Set(String(R.param("Festivos") || "").split(";").map((x) => x.trim()).filter(Boolean)); },
+    /** Días hábiles (lunes a viernes, sin festivos) DESPUÉS de «desde» y hasta «hasta» inclusive. El día del registro no cuenta.
+     *  Power Fx: fnDiasHabiles(desde, hasta). */
+    diasHabiles(desde, hasta = R.hoy()) {
+      const fest = R.festivos();
+      const d = new Date(desde.slice(0, 10) + "T12:00:00"), fin = new Date(hasta.slice(0, 10) + "T12:00:00");
+      let n = 0;
+      for (d.setDate(d.getDate() + 1); d <= fin; d.setDate(d.getDate() + 1)) {
+        const f = R.fechaLocal(d.toISOString());
+        if (d.getDay() !== 0 && d.getDay() !== 6 && !fest.has(f)) n++;
+      }
+      return n;
+    },
+    /** Fecha de corte (para filtros DELEGABLES en Power Apps): el m-ésimo día hábil hacia atrás contando hoy si es hábil.
+     *  Un caso registrado ANTES de esa fecha lleva m o más días hábiles. Power Fx: fnCorteHabil(m). */
+    corteHabil(m) {
+      const fest = R.festivos();
+      const d = new Date(R.hoy() + "T12:00:00");
+      for (let k = 0; k < 60; k++, d.setDate(d.getDate() - 1)) {
+        if (d.getDay() !== 0 && d.getDay() !== 6 && !fest.has(R.fechaLocal(d.toISOString())) && --m === 0) return R.fechaLocal(d.toISOString());
+      }
+      return null;
+    },
+    /** Semáforo de un caso VIGENTE según los días hábiles desde su registro (plazo: parámetro PlazoDiasHabiles = 5).
+     *  verde: faltan 2 días o más · amarillo: penúltimo día y último día del plazo · rojo: plazo vencido. Cerrado → null. */
+    semaforo(caso) {
+      if (!caso || caso.Estado !== "Vigente") return null;
+      const plazo = Number(R.param("PlazoDiasHabiles") || 5);
+      const n = R.diasHabiles(R.fechaLocal(caso.FechaRegistro));
+      const color = n > plazo ? "rojo" : n >= plazo - 1 ? "amarillo" : "verde";
+      const texto = color === "rojo" ? `Vencido · día ${n}` : n === plazo ? "Vence hoy" : `Día ${n} de ${plazo}`;
+      return { n, plazo, color, texto, nombre: { verde: "En tiempo", amarillo: "Por vencer", rojo: "Vencido" }[color] };
+    },
+
     /** Cruce al digitar un documento: error si su dependencia ya lo tiene en ese lugar; aviso si lo tiene otra. */
     conflictos(doc, depCodigo, depoCodigo) {
       const errores = [], avisos = [], otras = [];

@@ -1,5 +1,6 @@
 // =====================================================================================================================
-// Bloqueos DSA Cartagena v2.2 — pantallas, controles y fórmulas clave
+// Bloqueos DSA Cartagena v2.3 — pantallas, controles y fórmulas clave
+// v2.3: semáforo de 5 días hábiles; una sola pantalla principal (scrBloqueos = Inicio + Bloqueos); sin Trazabilidad ni Exportar.
 // v2.2: tres DIVISIONES (BQ_Dependencias) con GIT internos (columna Grupo, solo informativa, nunca en correos a los lugares)
 //       y rol «Director» (Director DSA CTG) que registra a nombre de cualquier división; la división recibe la solicitud.
 // Cada bloque dice: Pantalla → Control (tipo) → Propiedad. Controles MODERNOS (TextInput.Value, ComboBox.Selected…);
@@ -15,35 +16,51 @@
 
 
 // ═════════════════════════════════════════════════════════════════════════════ Componentes
-// cmpMenu (contenedor vertical, ancho 240, Fill nfColorMenu) — ya no existe «Aprobaciones»
+// cmpMenu (contenedor vertical, ancho 240, Fill nfColorMenu)
+// v2.3: MENOS PANTALLAS. Ya no existen scrInicio (su resumen quedó arriba de scrBloqueos), scrTrazabilidad (la información
+// está en el detalle de cada caso: columna «Otras divisiones con este documento») ni el botón Exportar. «Correos enviados»
+// es solo del prototipo y solo la ve el Admin: en Power Apps el Admin revisa «Elementos enviados» del buzón compartido
+// (y el historial de ejecuciones de los flujos).
 //   galMenu.Items =
 Filter(Table(
-    {Pantalla: scrInicio,        Texto: "Inicio",           Icono: "Home",           Ver: true},
+    {Pantalla: scrBloqueos,      Texto: "Bloqueos",         Icono: "TextBulletList", Ver: true},
     {Pantalla: scrNuevo,         Texto: "Nuevo bloqueo",    Icono: "Add",            Ver: nfPuedeRegistrar},
     {Pantalla: scrCargaMasiva,   Texto: "Carga masiva",     Icono: "Layer",          Ver: nfPuedeMasiva},
-    {Pantalla: scrBloqueos,      Texto: "Bloqueos",         Icono: "TextBulletList", Ver: true},
-    {Pantalla: scrTrazabilidad,  Texto: "Trazabilidad",     Icono: "Flow",           Ver: true},
     {Pantalla: scrAdmin,         Texto: "Administración",   Icono: "Settings",       Ver: nfEsAdmin}
 ), Ver)
 //   galMenu.OnSelect = Navigate(ThisItem.Pantalla, ScreenTransition.None)
 //   Plantilla: Fill = If(App.ActiveScreen = ThisItem.Pantalla, RGBA(76,163,240,.2), Transparent)
+//   lblContadorMenu (solo en «Bloqueos»): casos VENCIDOS de su ámbito — delegable con la fecha de corte de 01_App.fx
+//     Visible = ThisItem.Pantalla = scrBloqueos && Value(Self.Text) > 0
+//     Text = CountRows(Filter(BQ_Casos, Estado.Value = "Vigente" && FechaRegistro < nfCorteRojo && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito)))
 // cmpChip (etiqueta): Fill = LookUp(nfColorEstado, Estado = Self.Text).Fondo ; Color = LookUp(nfColorEstado, Estado = Self.Text).Texto
-// Barra superior: txtBuscarGlobal (Enter o botón) → Set(gblBuscarDoc, txtBuscarGlobal.Value); Navigate(scrTrazabilidad)
-//   (sin Trim: el BL se busca tal como se escribió)
+// cmpSemaforo (círculo + etiqueta), entrada «n» = días hábiles del caso:
+//   cirSem.Fill = LookUp(nfColorSemaforo, Color = fnColorSemaforo(n)).Punto ; lblSem.Text = fnTextoSemaforo(n)
+//   lblSem.Color = LookUp(nfColorSemaforo, Color = fnColorSemaforo(n)).Texto ; Visible solo si el caso está «Vigente»
+//   n = fnDiasHabiles(Date(Year(ThisItem.FechaRegistro), Month(ThisItem.FechaRegistro), Day(ThisItem.FechaRegistro)), Today())
+// Barra superior: txtBuscarGlobal (Enter o botón) → Set(gblBuscarDoc, txtBuscarGlobal.Value); Navigate(scrBloqueos)
+//   (sin Trim: el BL se busca tal como se escribió). En scrBloqueos: txtBuscar.Default = gblBuscarDoc
 
 
 // ═════════════════════════════════════════════════════════════════════════════ scrSinAcceso
 // lblSinAcceso.Text = "Su usuario (" & User().Email & ") no tiene acceso. Pida al administrador que lo registre en BQ_Usuarios."
 
 
-// ═════════════════════════════════════════════════════════════════════════════ scrInicio (tablero)
-// Ámbito: una Dependencia ve lo suyo (nfDepAmbito); Admin y Consulta ven todo.
-// lblKpiBloqueados.Text   ⚠ límite 2000 para Admin/Consulta (CountRows no delega; para una dependencia el subconjunto es pequeño)
-CountRows(Filter(BQ_Documentos, (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal") &&
-    (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito)))
-// lblKpiEnEspera.Text (mis desbloqueos que esperan a otra dependencia)
-CountRows(Filter(BQ_Documentos, EsperaOtrasDependencias = true && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito)))
-// scrInicio.OnVisible — documentos que OTRA dependencia ya desbloqueó y esperan el MÍO (pocas filas: solo los «en espera»)
+// ═════════════════════════════════════════════════════════════════════════════ scrBloqueos — parte superior (antes scrInicio)
+// v2.3: el tablero de Inicio se unió a la lista de Bloqueos. Arriba: saludo + botones, 4 recuadros, leyenda del semáforo y alertas;
+// abajo: filtros y galería (sección «scrBloqueos (consulta)» más adelante).
+// Ámbito: una División ve lo suyo (nfDepAmbito); Admin, Director y Consulta ven todo.
+// lblSaludo.Text = If(Hour(Now()) < 12, "Buenos días", Hour(Now()) < 19, "Buenas tardes", "Buenas noches") & ", " & First(Split(nfUsuario.Title, " ")).Value
+// btnNuevo (Visible = nfPuedeRegistrar) → Navigate(scrNuevo) ; btnMasiva (Visible = nfPuedeMasiva) → Navigate(scrCargaMasiva)
+// Recuadros del semáforo (botones). Delegables gracias a la fecha de corte (⚠ CountRows: límite 2000 por consulta para Admin/Consulta):
+//   btnKpiRojo.Text     = CountRows(Filter(BQ_Casos, Estado.Value = "Vigente" && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito) && FechaRegistro < nfCorteRojo))
+//   btnKpiAmarillo.Text = CountRows(Filter(BQ_Casos, Estado.Value = "Vigente" && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito) && FechaRegistro >= nfCorteRojo && FechaRegistro < nfCorteAmarillo))
+//   btnKpiVerde.Text    = CountRows(Filter(BQ_Casos, Estado.Value = "Vigente" && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito) && FechaRegistro >= nfCorteAmarillo))
+//   OnSelect (cada uno) = UpdateContext({locSem: If(locSem = "rojo", "", "rojo")})   (pulsarlo otra vez quita el filtro; drpSemaforo.Default = locSem)
+//   Fill/BorderColor = If(locSem = "rojo", nfColorMarca, nfColorBorde)
+//   btnKpiCompartidos: cuenta de colCompartidos (abajo) ; OnSelect = UpdateContext({locCompartidos: !locCompartidos})
+// lblLeyenda.Text = "Semáforo de los casos vigentes: plazo de " & nfPlazoDias & " días hábiles desde el registro (sin sábados, domingos ni festivos). Pulse un recuadro para filtrar."
+// scrBloqueos.OnVisible — documentos que OTRA división ya desbloqueó y esperan el MÍO (pocas filas: solo los «en espera»)
 ClearCollect(colEsperanMio, Filter(ForAll(Filter(BQ_Documentos, EsperaOtrasDependencias = true) As e,
     With({mio: LookUp(If(fnTiene(e.Title), Filter(BQ_Documentos, Title = e.Title), Filter(BQ_Documentos, FMM = e.FMM)),
                       DependenciaCodigo = nfMiDependencia && DepositoCodigo = e.DepositoCodigo && Estado.Value = "Bloqueado")},
@@ -52,9 +69,7 @@ ClearCollect(colEsperanMio, Filter(ForAll(Filter(BQ_Documentos, EsperaOtrasDepen
 // galAlertasEspera.Items = colEsperanMio  → texto: ThisItem.Quien & " ya desbloqueó " & ThisItem.Doc & ". Falta el desbloqueo de su dependencia (" & ThisItem.Radicado & ") para avisar al depósito."
 // galVencidos.Items
 Filter(BQ_Documentos, Estado.Value = "Desbloqueo temporal" && DesbloqueoTemporalHasta < Today() && (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito))
-// galRecientes.Items
-FirstN(SortByColumns(Filter(BQ_Casos, IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito), "FechaRegistro", SortOrder.Descending), 8)
-// galRecientes.OnSelect = Set(gblCasoSel, ThisItem); Navigate(scrCaso)
+// (galRecientes ya no existe: la galería de casos está en la misma pantalla)
 
 
 // ═════════════════════════════════════════════════════════════════════════════ scrNuevo (registrar un caso)
@@ -202,9 +217,21 @@ With({
 // Diálogo de éxito (Visible = locExito): gblCaso.Title, «Ver el caso» → Set(gblCasoSel, gblCaso); Navigate(scrCaso)
 
 
-// ═════════════════════════════════════════════════════════════════════════════ scrBloqueos (consulta)
+// ═════════════════════════════════════════════════════════════════════════════ scrBloqueos (consulta) — parte inferior
 // Una Dependencia SOLO ve sus casos (nfDepAmbito). Los de otras dependencias los ve desde el detalle cuando comparten documento.
-// Controles: txtBuscar, drpEstado (["", "Vigente", "Cerrado"]), cmbDep (Visible = nfVeTodo), cmbDepo, chkMios.
+// Controles: txtBuscar (Default = gblBuscarDoc), drpEstado (["", "Vigente", "Cerrado"]), cmbDep (Visible = nfVeTodo), cmbDepo,
+//            drpSemaforo (["", "rojo", "amarillo", "verde"], mostrados «Vencido / Por vencer / En tiempo»; Default = locSem), chkMios, chkCompartidos.
+// Filtro de semáforo DELEGABLE (se agrega dentro del Filter de galCasos):
+//   (IsBlank(drpSemaforo.Selected.Value) || (Estado.Value = "Vigente" && Switch(drpSemaforo.Selected.Value,
+//       "rojo", FechaRegistro < nfCorteRojo,
+//       "amarillo", FechaRegistro >= nfCorteRojo && FechaRegistro < nfCorteAmarillo,
+//       FechaRegistro >= nfCorteAmarillo)))
+//   Si Switch no delegara en su entorno, use tres condiciones con ||:  (drpSemaforo.Selected.Value = "rojo" && FechaRegistro < nfCorteRojo) || …
+// Columna «Semáforo» de galCasos y galDocsBusqueda: cmpSemaforo (ver Componentes). En galDocsBusqueda use el caso: LookUp(BQ_Casos, ID = ThisItem.CasoId).
+// chkCompartidos (con otras divisiones): no es delegable (requiere cruzar documentos). Se calcula en OnVisible para los casos VIGENTES del ámbito:
+//   ClearCollect(colCompartidos, Filter(ForAll(Filter(BQ_Documentos, (IsBlank(nfDepAmbito) || DependenciaCodigo = nfDepAmbito) && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal")) As d,
+//       {CasoId: d.CasoId, N: CountRows(Filter(COINC(d.Title, d.FMM), DependenciaCodigo <> d.DependenciaCodigo && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal")))}), N > 0))
+//   y en galCasos.Items se aplica al final: If(chkCompartidos.Value, Filter(<consulta>, ID in colCompartidos.CasoId), <consulta>)   (⚠ «in» local: solo sobre lo ya traído)
 // locDepFiltro = If(nfVeTodo, cmbDep.Selected.Codigo, nfMiDependencia)
 // Regla: si el texto empieza por el prefijo del radicado («DSA» o «MIG») o está vacío → galCasos; si no → galDocsBusqueda (por documento).
 //   ¿Por qué? Buscar casos por un BL exigiría Filter(BQ_Casos, ID in idsDeDocumentos), que NO es delegable.
@@ -216,7 +243,11 @@ SortByColumns(Filter(BQ_Casos,
     (IsBlank(drpEstado.Selected.Value) || Estado.Value = drpEstado.Selected.Value) &&
     (IsBlank(locDepFiltro) || DependenciaCodigo = locDepFiltro) &&
     (IsBlank(cmbDepo.Selected) || DepositoCodigo = cmbDepo.Selected.Codigo) &&
-    (!chkMios.Checked || RegistradoPorCorreo = nfCorreo)
+    (!chkMios.Checked || RegistradoPorCorreo = nfCorreo) &&
+    (IsBlank(drpSemaforo.Selected.Value) ||
+        (drpSemaforo.Selected.Value = "rojo" && Estado.Value = "Vigente" && FechaRegistro < nfCorteRojo) ||
+        (drpSemaforo.Selected.Value = "amarillo" && Estado.Value = "Vigente" && FechaRegistro >= nfCorteRojo && FechaRegistro < nfCorteAmarillo) ||
+        (drpSemaforo.Selected.Value = "verde" && Estado.Value = "Vigente" && FechaRegistro >= nfCorteAmarillo))
 ), "FechaRegistro", SortOrder.Descending)
 // galDocsBusqueda.Visible = !galCasos.Visible
 // galDocsBusqueda.Items (StartsWith no distingue mayúsculas en SharePoint)
@@ -227,7 +258,7 @@ With({q: Trim(txtBuscar.Value), n: fnNormNIT(txtBuscar.Value)},
         (IsBlank(cmbDepo.Selected) || DepositoCodigo = cmbDepo.Selected.Codigo)
     ), "FechaBloqueo", SortOrder.Descending))
 // galDocsBusqueda.OnSelect = Set(gblCasoSel, LookUp(BQ_Casos, ID = ThisItem.CasoId)); Navigate(scrCaso)
-// btnExportar: Launch("<URL del sitio>/Lists/BQ_Documentos/AllItems.aspx") y allí «Exportar a Excel».
+// (v2.3: sin botón Exportar por ahora. Si se necesita, el Admin puede usar «Exportar a Excel» directamente en la lista BQ_Documentos.)
 
 
 // ═════════════════════════════════════════════════════════════════════════════ scrCaso (detalle)
@@ -249,6 +280,9 @@ UpdateContext({
 // lblSolicitadoDirector.Visible = gblCasoSel.RegistradoPorRol = "Director" ; Text = "Solicitado por el Director DSA CTG (" & gblCasoSel.RegistradoPorNombre & ") a nombre de " & gblCasoSel.DependenciaNombre & ", que lo gestiona."
 // lblSoloLectura.Visible = locAjeno     («Caso de X. Lo ve porque comparte documentos con su dependencia. Solo lectura.»)
 // lblOrigen.Visible = !IsBlank(gblCasoSel.CasoOrigenId) ; Text = gblCasoSel.Origen.Value & " desde " & gblCasoSel.CasoOrigenRadicado
+// cmpSemaforo del caso (arriba a la derecha; Visible = gblCasoSel.Estado.Value = "Vigente"), n = fnDiasHabiles(fecha de registro, Today())
+//   lblPlazo.Text = "Plazo: " & nfPlazoDias & " días hábiles desde el registro"
+// conCorreosCaso: v2.3 NO va en la app (los correos los consulta solo el Admin en el buzón). El historial del caso sí queda.
 // lblComunicacion.Text = If(fnTiene(gblCasoSel.CorreoDestino), "Correo desde el buzón a " & gblCasoSel.CorreoDestino, "Solo registro · oficio " & gblCasoSel.OficioRemision)
 // galDocsCaso.Items = colDocsCaso
 //   chkSel.Visible = locGestiona && ThisItem.Estado.Value in nfEstadosVigentes
@@ -256,10 +290,12 @@ UpdateContext({
 //   lblDoc.Text = fnEtiqueta(ThisItem.Title, ThisItem.FMM)     (fuente monoespaciada; respeta espacios)
 //   lblEstadoDoc.Text = fnEstadoEfectivo(ThisItem.Estado.Value, ThisItem.DesbloqueoTemporalHasta, ThisItem.EsperaOtrasDependencias)
 //   lnkDestino.Visible = !IsBlank(ThisItem.CasoDestinoId) ; Text = "→ " & ThisItem.CasoDestinoRadicado
-//   lblOtrasDeps.Text (vigentes de otras dependencias con el mismo documento, en cualquier lugar)
+//   lblOtrasDeps.Text — «Otras divisiones con este documento» (vigentes o «en espera», en cualquier lugar).
+//   v2.3: reemplaza a la pantalla Trazabilidad.
 Concat(Filter(If(fnTiene(ThisItem.Title) && fnTiene(ThisItem.FMM), Filter(BQ_Documentos, Title = ThisItem.Title || FMM = ThisItem.FMM), fnTiene(ThisItem.Title), Filter(BQ_Documentos, Title = ThisItem.Title), Filter(BQ_Documentos, FMM = ThisItem.FMM)),
-    CasoId <> gblCasoSel.ID && DependenciaCodigo <> gblCasoSel.DependenciaCodigo && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal")),
-    DependenciaNombre & " · " & Radicado, Char(10))
+    CasoId <> gblCasoSel.ID && DependenciaCodigo <> gblCasoSel.DependenciaCodigo && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal" || EsperaOtrasDependencias = true)),
+    fnDivGit(DependenciaNombre, Grupo) & " · " & Radicado & " · " & fnEstadoEfectivo(Estado.Value, DesbloqueoTemporalHasta, EsperaOtrasDependencias) &
+    If(DepositoCodigo <> gblCasoSel.DepositoCodigo, " (" & DepositoNombre & ")", ""), Char(10))
 // galHistorial.Items = SortByColumns(Filter(BQ_Historial, CasoId = gblCasoSel.ID), "Fecha", SortOrder.Descending)
 // Botones de acción (Visible = locGestiona; DisplayMode = If(CountRows(colSel) > 0, Edit, Disabled)):
 //   btnDesbloquear / btnTemporal / btnTrasladar / btnMovilizar → abren su diálogo (UpdateContext({locDialogo: "total" | "temporal" | "traslado" | "movilizar"}))
@@ -384,40 +420,13 @@ With({dest: cmbDestino.Selected, dep: cmbDepResponsable.Selected, zf: cmbDestino
         )))
 
 
-// ═════════════════════════════════════════════════════════════════════════════ scrTrazabilidad
-// txtTraza.Default = gblBuscarDoc ; btnBuscarTraza.OnSelect (y scrTrazabilidad.OnVisible si gblBuscarDoc tiene valor):
-With({q: txtTraza.Value},
-    // 1) exacto por BL o FMM (TAL CUAL); 2) si no hay, por el inicio del BL, FMM, NIT o razón social
-    ClearCollect(colTrazaBase, Filter(BQ_Documentos, Title = q || FMM = q));
-    If(CountRows(colTrazaBase) = 0 && Len(Trim(q)) >= 3,
-        ClearCollect(colTrazaBase, Filter(BQ_Documentos, StartsWith(Title, Trim(q)) || StartsWith(FMM, Trim(q)) || StartsWith(Importador, Trim(q)) ||
-                                                         (Len(fnNormNIT(q)) >= 3 && StartsWith(NIT, fnNormNIT(q))))));
-    // 3) una Dependencia solo ve los documentos que ELLA también tiene o tuvo (colTrazaBase ya es local y pequeña: «in» no delega pero no hace falta)
-    If(!nfVeTodo,
-        With({mios: Filter(colTrazaBase, DependenciaCodigo = nfMiDependencia)},
-            ClearCollect(colTraza, Filter(colTrazaBase, (fnTiene(Title) && Title in mios.Title) || (fnTiene(FMM) && FMM in mios.FMM)))),
-        ClearCollect(colTraza, colTrazaBase))
-)
-// galTraza.Items = SortByColumns(colTraza, "Title", SortOrder.Ascending, "FechaBloqueo", SortOrder.Descending)
-// lblSinResultados.Text = If(CountRows(colTrazaBase) > 0 && CountRows(colTraza) = 0, "Su dependencia no tiene bloqueos de este documento.", "Sin bloqueos registrados.")
-// lblEstadoDoc.Text (cabecera)
-With({act: Filter(colTraza, Estado.Value in nfEstadosVigentes)},
-    If(CountRows(act) > 0, "BLOQUEADO por " & CountRows(Distinct(act, DependenciaCodigo)) & " dependencia(s): " & Concat(Distinct(act, DependenciaNombre), Value, ", "),
-       "Sin bloqueo vigente"))
-// galVariasDeps (sin búsqueda)
-//   Dependencia: sus documentos vigentes que otra dependencia también bloquea (una consulta pequeña por documento)
-Filter(ForAll(Filter(BQ_Documentos, DependenciaCodigo = nfMiDependencia && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal")) As d,
-    {Doc: fnEtiqueta(d.Title, d.FMM), Lugar: d.DepositoNombre, Otras: Concat(Filter(
-        If(fnTiene(d.Title), Filter(BQ_Documentos, Title = d.Title), Filter(BQ_Documentos, FMM = d.FMM)),
-        DependenciaCodigo <> nfMiDependencia && (Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal" || EsperaOtrasDependencias = true)), DependenciaNombre, ", ")}),
-    !IsBlank(Otras))
-//   Admin/Consulta ⚠ límite 2000 documentos vigentes:
-//   Filter(AddColumns(GroupBy(Filter(BQ_Documentos, Estado.Value = "Bloqueado" || Estado.Value = "Desbloqueo temporal"), Title, Grupo),
-//          NDeps, CountRows(Distinct(Grupo, DependenciaCodigo))), NDeps > 1)
+// ═════════════════════════════════════════════════════════════════════════════ (scrTrazabilidad eliminada en v2.3)
+// Lo que mostraba ahora está en scrCaso (lblOtrasDeps: otras divisiones con el mismo documento, su GIT, radicado y estado) y la
+// búsqueda de un BL/FMM se hace en scrBloqueos (galDocsBusqueda), también desde la barra superior.
 
 
 // ═════════════════════════════════════════════════════════════════════════════ scrCargaMasiva (Dependencia y Admin)
-// scrCargaMasiva.OnVisible = If(!nfPuedeMasiva, Navigate(scrInicio)); Clear(colLote)
+// scrCargaMasiva.OnVisible = If(!nfPuedeMasiva, Navigate(scrBloqueos)); Clear(colLote)
 // Paso 1: btnPlantilla.OnSelect = Launch("<URL de plantilla_carga_masiva.xlsx en la biblioteca Documentos del sitio>")
 // Paso 2: txtPegarLote (multilínea). Columnas: CodigoDeposito · BL · FMM · Importador · NIT · Observacion (con o sin títulos).
 // btnValidarLote.OnSelect ─────────────────────────────────────────────────── (Reglas.parsearTabla + validarLote)
@@ -504,7 +513,7 @@ With({
 
 
 // ═════════════════════════════════════════════════════════════════════════════ scrAdmin (solo Admin)
-// scrAdmin.OnVisible = If(!nfEsAdmin, Navigate(scrInicio))
+// scrAdmin.OnVisible = If(!nfEsAdmin, Navigate(scrBloqueos))
 // Pestañas (TabList moderno): Usuarios · Lugares · Dependencias · Parámetros · Auditoría
 // Cada pestaña: galería + formulario (frmUsuario, frmDeposito, frmDependencia, frmParametro) con Item = galX.Selected.
 // btnGuardarUsuario.OnSelect

@@ -1,4 +1,4 @@
-# Guía de construcción y migración a Power Apps — Bloqueos DSA Cartagena v2.2
+# Guía de construcción y migración a Power Apps — Bloqueos DSA Cartagena v2.3
 
 Esta guía lleva el prototipo (`app/`) a producción en **Power Apps + SharePoint + Power Automate**, solo con conectores
 **estándar** (sin licencias premium), y migra los datos de la app actual sin perder histórico.
@@ -12,12 +12,13 @@ La app y la lista actuales siguen funcionando hasta el día del cambio; después
 |---|---|
 | `docs/AJUSTES_v2.1.md` | **Qué cambió con la retroalimentación** (radicado, BL sin normalizar, zona franca, roles, coordinación, traslado, movilización). |
 | `docs/AJUSTES_v2.2.md` | Tres divisiones con GIT internos y rol **Director DSA CTG**. |
+| `docs/AJUSTES_v2.3.md` | App más simple (una pantalla principal, sin Trazabilidad ni Exportar; Correos solo Admin) y **semáforo de 5 días hábiles**. |
 | `docs/ANALISIS_APP_ACTUAL.md` | Qué hace la app actual y por qué se rediseña. |
 | `docs/DICCIONARIO_DATOS.md` | Las 7 listas, columnas, índices y el mapeo desde `Lista_Bloqueos`. |
 | `docs/PENDIENTES.md` | Decisiones tomadas y por confirmar. |
 | `powerapps/crear_listas_pnp.ps1` | Crea las listas con sus columnas e índices. |
 | `powerapps/01_App.fx` | App.Formulas: usuario, rol, permisos, parámetros, tema, radicado y funciones. |
-| `powerapps/02_Pantallas.fx` | Controles y fórmulas de cada pantalla (registrar, consultar, detalle con desbloqueo/traslado/movilización, trazabilidad, carga masiva, admin). |
+| `powerapps/02_Pantallas.fx` | Controles y fórmulas de cada pantalla (registrar, consultar, detalle con desbloqueo/traslado/movilización y otras divisiones, carga masiva, admin; semáforo). |
 | `powerapps/03_Flujos.md` | Los 5 flujos paso a paso, con asunto y cuerpo de cada correo. |
 | `powerapps/plantilla_carga_masiva.xlsx` | Plantilla Excel para bloqueos masivos. |
 | `herramientas/migrar_datos.py` + `powerapps/importar_migracion.ps1` | Migración de `Lista_Bloqueos`. |
@@ -45,7 +46,7 @@ Sin PnP: crear a mano cada lista con las columnas de `DICCIONARIO_DATOS.md` resp
 Revisar:
 - **Índices** en todas las columnas marcadas (máximo 20 por lista; deben existir antes de los 5.000 elementos). Imprescindibles:
   `BQ_Documentos`: `Title` (BL), `FMM`, `CasoId`, `DependenciaCodigo`, `DepositoCodigo`, `Estado`, `EsperaOtrasDependencias`;
-  `BQ_Casos`: `Title`, `Anio`, `DependenciaCodigo`, `Estado`.
+  `BQ_Casos`: `Title`, `Anio`, `DependenciaCodigo`, `Estado`, `FechaRegistro` (filtros del semáforo).
 - `Correo` de `BQ_Usuarios` y `Codigo` de catálogos con **valores únicos**. Versiones activadas.
 - **Permisos**: el grupo con *Colaborar* en `BQ_Casos`, `BQ_Documentos`, `BQ_Historial`; *Leer* en los catálogos. Ocultar las listas del menú.
 
@@ -55,7 +56,8 @@ Revisar:
 
 ## Fase 2 — Catálogos (½ día)
 
-1. `BQ_Parametros`: `BuzonBloqueos` (buzón real), `PrefijoRadicado` = `DSA`, `DigitosConsecutivo` = `6`, `MaxFilasCargaMasiva`, `DiasAlertaDesbloqueoTemporal`.
+1. `BQ_Parametros`: `BuzonBloqueos` (buzón real), `PrefijoRadicado` = `DSA`, `DigitosConsecutivo` = `6`, `MaxFilasCargaMasiva`, `DiasAlertaDesbloqueoTemporal`,
+   `PlazoDiasHabiles` = `5` (semáforo) y `Festivos` (fechas AAAA-MM-DD separadas por «;»; vienen 2026 y 2027 — **agregar cada año los del siguiente**).
 2. `BQ_Dependencias` (divisiones): `CARGA` División de Control Carga, `DOA` División de Operación Aduanera, `DFLA` División de Fiscalización y
    Liquidación Aduanera, cada una con **Correo** (obligatorio: copias, solicitudes del Director y coordinación) y **Grupos** (GIT internos separados por «;»).
 3. `BQ_Depositos`: catálogo real con **Tipo** (Puerto, Depósito, Zona franca) y **correos** (varios separados por «;»).
@@ -68,27 +70,25 @@ Revisar:
 
 Seguir `powerapps/03_Flujos.md`: `BQ_NotificarBloqueo`, `BQ_NotificarDesbloqueo`, `BQ_TrasladoCompetencia`, `BQ_Movilizacion` y
 `BQ_AlertaTemporales`. Crearlos **dentro de una solución** («Bloqueos DSA v2») con variables de entorno (buzón, URL del sitio).
-Probar cada uno con un caso de prueba; compararlo con la bandeja «Correos enviados» del prototipo (mismos asuntos, destinatarios y copias).
+Probar cada uno con un caso de prueba; compararlo con la bandeja «Correos enviados» del prototipo (entrar como Ana Admin) (mismos asuntos, destinatarios y copias).
 
 ## Fase 4 — App (4–6 días)
 
 1. **App de lienzo en blanco**, formato tableta, en la misma solución. Activar *controles modernos*, *Fórmulas con nombre* y
    *Funciones definidas por el usuario*.
 2. **Datos:** las 7 listas `BQ_*` y los 4 flujos llamados desde la app.
-3. **App.Formulas:** pegar `01_App.fx`. `App.StartScreen = If(IsBlank(nfUsuario), scrSinAcceso, !IsBlank(Param("caso")), scrCaso, scrInicio)`.
+3. **App.Formulas:** pegar `01_App.fx`. `App.StartScreen = If(IsBlank(nfUsuario), scrSinAcceso, !IsBlank(Param("caso")), scrCaso, scrBloqueos)`.
 4. **Estructura de cada pantalla** (igual al prototipo): contenedor horizontal → `cmpMenu` (240 px) + contenedor vertical
    (barra superior con buscador de BL/FMM + contenido con diseño automático). Responsivo, sin X/Y fijos.
 5. **Pantallas** (fórmulas en `02_Pantallas.fx`):
 
 | Prototipo (`#/ruta`) | Pantalla Power Apps | Quién la ve |
 |---|---|---|
-| `inicio` | `scrInicio` — indicadores, «falta su desbloqueo», temporales vencidos, últimos casos | todos (Dependencia: lo suyo) |
 | `nuevo` | `scrNuevo` — división (+ GIT interno), lugar, documentos (BL, + FMM, + Importador y NIT), comunicación, resumen | Admin, División, Director (a nombre de cualquier división) |
 | `masiva` | `scrCargaMasiva` — pegar desde Excel → validar → registrar (un caso por lugar) | Admin, División, Director |
-| `bloqueos` | `scrBloqueos` — casos (por radicado) o documentos (por BL/FMM/NIT/razón social) | todos (Dependencia: lo suyo) |
-| `caso/ID` | `scrCaso` — detalle, otras dependencias, desbloqueo total/temporal, restablecer, **trasladar**, **movilizar**, historial | dueño; otras dependencias en solo lectura si comparten documento |
-| `trazabilidad/BL` | `scrTrazabilidad` | todos (Dependencia: documentos que también tiene) |
-| `correos` | *(no se construye: es la carpeta Elementos enviados del buzón)* | — |
+| `bloqueos` (pantalla inicial) | `scrBloqueos` — saludo, recuadros del **semáforo** (vencidos / por vencer / en tiempo, filtran al pulsarlos), «con otras divisiones», alertas («falta su desbloqueo», temporales vencidos), filtros y casos (por radicado) o documentos (por BL/FMM/NIT/razón social), con columna Semáforo | todos (División: lo suyo) |
+| `caso/ID` | `scrCaso` — detalle, semáforo, **otras divisiones con el mismo documento** (reemplaza a Trazabilidad), desbloqueo total/temporal, restablecer, **trasladar**, **movilizar**, historial | dueño; otras dependencias en solo lectura si comparten documento |
+| `correos` (solo Admin en el prototipo) | *(no se construye: el Admin revisa «Elementos enviados» del buzón y el historial de los flujos)* | Admin |
 | `admin` | `scrAdmin` — usuarios, lugares, dependencias, parámetros, auditoría | Admin |
 | *(ingreso)* | `scrSinAcceso` | — |
 
@@ -109,7 +109,7 @@ Probar cada uno con un caso de prueba; compararlo con la bandeja «Correos envia
 ## Fase 5 — Pruebas (2–3 días)
 
 1. Copia de las listas con sufijo `_PRUEBA` (o sitio de pruebas) y la app apuntando a ellas.
-2. Repetir con usuarios reales los 86 casos de `tests/probar.py` (lista legible en `tests/resultados.json`), en especial:
+2. Repetir con usuarios reales los 100 casos de `tests/probar.py` (lista legible en `tests/resultados.json`), en especial:
    - Radicados `DSA<año>000001`, `…002` consecutivos aun con dos personas registrando a la vez.
    - `mscu-784-5120` y `MSCU7845120` son documentos distintos; un BL **con espacio final** se guarda y encuentra igual
      (verificar en SharePoint que el espacio se conserva).

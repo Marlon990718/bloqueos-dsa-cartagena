@@ -65,6 +65,10 @@
     "Desbloqueado": "verde", "Cerrado": "verde", "En espera": "ambar", "Trasladado": "azul", "Movilización autorizada": "azul",
   };
   const chip = (txt, extra = "") => `<span class="chip chip-${COLOR[txt] || "gris"} ${extra}">${esc(txt)}</span>`;
+  /** Semáforo del plazo (Reglas.semaforo): punto de color + texto. Casos cerrados: «—». */
+  const semaforo = (s, corto = false) => s
+    ? `<span class="sem sem-${s.color}" title="${s.n} día(s) hábil(es) desde el registro · plazo ${s.plazo}"><i></i>${esc(corto ? s.nombre : s.texto)}</span>`
+    : `<span class="sem sem-gris"><i></i>—</span>`;
   /** BL / FMM tal como se digitaron: se respetan espacios internos y finales (white-space: pre-wrap). */
   const docTxt = (t) => `<span class="doc">${esc(t)}</span>`;
   const iniciales = (n) => String(n || "?").split(/\s+/).map((p) => p.replace(/[^\p{L}]/gu, "")).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
@@ -128,5 +132,5 @@
     document.body.appendChild(a); a.click(); a.remove();
   }
 
-  window.UI = { esc, ico, fFecha, fFechaHora, hace, chip, docTxt, iniciales, toast, modal, mostrarErrores, vacio, descargar };
+  window.UI = { esc, ico, fFecha, fFechaHora, hace, chip, semaforo, docTxt, iniciales, toast, modal, mostrarErrores, vacio, descargar };
 })();

@@ -1,4 +1,4 @@
-# Bloqueos DSA Cartagena v2.2 — rediseño
+# Bloqueos DSA Cartagena v2.3 — rediseño
 
 Réplica funcional en HTML/CSS/JavaScript del rediseño de la app de bloqueos de la DSA Cartagena (una **imitación de Power Apps**),
 más todo lo necesario para construirla en **Power Apps + SharePoint + Power Automate** (solo conectores estándar) y migrar los datos de la app actual.
@@ -12,7 +12,7 @@ Qué hace:
 - **Traslado de competencia** entre dependencias y **movilización** a un destino específico con bloqueo al arribo.
 - **Carga masiva**: plantilla Excel → pegar → validar → un caso y un correo por lugar. Historial de auditoría y diseño responsivo.
 
-Cambios frente a la primera versión: `docs/AJUSTES_v2.1.md` y `docs/AJUSTES_v2.2.md`.
+Cambios frente a la primera versión: `docs/AJUSTES_v2.1.md`, `docs/AJUSTES_v2.2.md` y `docs/AJUSTES_v2.3.md`.
 
 ## Abrir el prototipo
 
@@ -29,7 +29,7 @@ También: `app/index.html?usuario=carlos.carga`. Guía para quien prueba: `docs/
 | `powerapps/` | `01_App.fx`, `02_Pantallas.fx` (Power Fx), `03_Flujos.md` (5 flujos), scripts PnP de listas y migración, plantilla Excel. |
 | `herramientas/migrar_datos.py` + `equivalencias.json` | Convierte la exportación de `Lista_Bloqueos` en CSV para las listas nuevas, con informe. |
 | `docs/` | Guía de migración, ajustes v2.1, diccionario, análisis de la app actual, decisiones pendientes y capturas. |
-| `tests/probar.py` | 86 pruebas con Playwright + Edge que además generan `docs/capturas/`. |
+| `tests/probar.py` | 100 pruebas con Playwright + Edge que además generan `docs/capturas/`. |
 
 ## Comandos
 

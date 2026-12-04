@@ -11,7 +11,7 @@ Sitio: `https://<inquilino>.sharepoint.com/sites/<sitio>`. Todas las listas son 
 | `Admin` | Administrador | Gestiona usuarios, catálogos y parámetros. Ve todos los bloqueos y puede actuar sobre cualquiera. |
 | `Dependencia` | División | Registra, desbloquea, traslada y autoriza movilizaciones de los bloqueos de SU división, sin aprobaciones. Ve solo los de su división y los de otras cuando comparten un mismo documento. El GIT del usuario es solo informativo. |
 | `Director` | Director DSA CTG | Acceso amplio: solicita bloqueos a nombre de cualquier división (se le notifica a la división para que lo gestione), ve todos los bloqueos y puede actuar sobre cualquiera. No administra catálogos. |
-| `Consulta` | Consulta | Solo consulta y valida: ve todos los bloqueos, la trazabilidad y el detalle. No registra ni modifica. |
+| `Consulta` | Consulta | Solo consulta y valida: ve todos los bloqueos y el detalle de cada caso (con su historial). No registra ni modifica. |
 
 ## Catálogos (opciones de elección)
 
@@ -29,6 +29,8 @@ Sitio: `https://<inquilino>.sharepoint.com/sites/<sitio>`. Todas las listas son 
 | `DigitosConsecutivo` | `6` |
 | `MaxFilasCargaMasiva` | `200` |
 | `DiasAlertaDesbloqueoTemporal` | `2` |
+| `PlazoDiasHabiles` | `5` |
+| `Festivos` | `2026-01-01;2026-01-12;2026-03-23;2026-04-02;2026-04-03;2026-05-01;2026-05-18;2026-06-08;2026-06-15;2026-06-29;2026-07-20;2026-08-07;2026-08-17;2026-10-12;2026-11-02;2026-11-16;2026-12-08;2026-12-25;2027-01-01;2027-01-11;2027-03-22;2027-03-25;2027-03-26;2027-05-01;2027-05-10;2027-05-31;2027-06-07;2027-07-05;2027-07-20;2027-08-07;2027-08-16;2027-10-18;2027-11-01;2027-11-15;2027-12-08;2027-12-25` |
 
 ## `BQ_Casos` — Casos de bloqueo
 

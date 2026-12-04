@@ -40,7 +40,7 @@ def main():
 
         visitas = [0]
 
-        def abrir(usuario=None, ruta="inicio"):
+        def abrir(usuario=None, ruta="bloqueos"):
             # el parámetro v obliga a recargar la página (si solo cambia el #hash, la sesión del intento anterior seguiría viva)
             visitas[0] += 1
             q = f"?usuario={usuario}&v={visitas[0]}" if usuario else f"?v={visitas[0]}"
@@ -131,10 +131,40 @@ def main():
 
         # ------------------------------------------------------------ dependencia: registrar con coordinación
         print("Dependencia: registrar y coordinación")
-        abrir("carlos.carga", "inicio")
-        check("Inicio avisa que otra dependencia espera el desbloqueo de Carga", "falta el desbloqueo de división de control carga" in pag.inner_text(".alertas").lower())
-        foto("02_inicio_dependencia")
-        check("Menú sin Aprobaciones y con Carga masiva", pag.locator(".menu a[data-ruta=aprobaciones]").count() == 0 and pag.locator(".menu a[data-ruta=masiva]").count() == 1)
+        abrir("carlos.carga", "bloqueos")
+        check("Bloqueos (antes Inicio) avisa que otra dependencia espera el desbloqueo de Carga", "falta el desbloqueo de división de control carga" in pag.inner_text(".alertas").lower())
+        foto("02_bloqueos_dependencia", completa=True)
+        rutas = ev("[...document.querySelectorAll('.menu a')].map(a => a.dataset.ruta).join()")
+        check("Menú simplificado: Bloqueos, Nuevo, Carga masiva (sin Inicio, Trazabilidad ni Correos)", rutas == "bloqueos,nuevo,masiva", rutas)
+        abrir("carlos.carga", "")
+        check("La pantalla por defecto es Bloqueos", pag.locator(".kpis .kpi-sem").count() == 3 and pag.locator("#res tbody tr").count() > 0)
+
+        # ------------------------------------------------------------ semáforo
+        print("Semáforo (5 días hábiles)")
+        check("Días hábiles: sin fines de semana ni festivos (vie 4-dic → vie 11-dic con el 8-dic festivo = 4)",
+              ev("Reglas.diasHabiles('2026-12-04', '2026-12-11')") == 4 and ev("Reglas.diasHabiles('2026-12-11', '2026-12-11')") == 0
+              and ev("Reglas.diasHabiles('2026-12-24', '2027-01-04')") == 5, ev("Reglas.diasHabiles('2026-12-04', '2026-12-11')"))
+        colores = ev("(() => { const o = Reglas.diasHabiles; const r = [0, 3, 4, 5, 6, 9].map(n => { Reglas.diasHabiles = () => n; return Reglas.semaforo({Estado: 'Vigente', FechaRegistro: new Date().toISOString()}).color; }); Reglas.diasHabiles = o; return r.join(); })()")
+        check("Verde hasta el día 3, amarillo días 4 y 5, rojo desde el 6", colores == "verde,verde,amarillo,amarillo,rojo,rojo", colores)
+        difiere = ev("""(() => { const p = 5, rojo = Reglas.corteHabil(p + 1), amarillo = Reglas.corteHabil(p - 1);
+            const prueba = [...Array(40).keys()].map(k => ({Title: 'hace ' + k + ' días', Estado: 'Vigente', FechaRegistro: new Date(Reglas.hoy(-k) + 'T10:00:00').toISOString()}));
+            return Datos.filtrar('BQ_Casos', c => c.Estado === 'Vigente').concat(prueba).filter(c => { const f = Reglas.fechaLocal(c.FechaRegistro);
+              const porCorte = f < rojo ? 'rojo' : f < amarillo ? 'amarillo' : 'verde'; return porCorte !== Reglas.semaforo(c).color; }).map(c => c.Title); })()""")
+        check("Filtro delegable de Power Apps (fecha de corte) clasifica igual que el conteo de días hábiles", difiere == [], difiere)
+        check("Casos cerrados sin semáforo", ev("Reglas.semaforo({Estado: 'Cerrado', FechaRegistro: new Date().toISOString()})") is None)
+        cuenta = ev("(() => { const c = {verde: 0, amarillo: 0, rojo: 0}; Datos.filtrar('BQ_Casos', x => x.Estado === 'Vigente' && x.DependenciaCodigo === 'CARGA').forEach(x => c[Reglas.semaforo(x).color]++); return c; })()")
+        kpis = {c: int(pag.inner_text(f".kpi-sem[data-sem={c}] b")) for c in ("verde", "amarillo", "rojo")}
+        check("Los recuadros cuentan los casos vigentes de la división por color", kpis == cuenta, (kpis, cuenta))
+        menu_n = pag.locator(".menu a[data-ruta=bloqueos] .contador")
+        check("El menú muestra cuántos casos están vencidos", (menu_n.count() == 0 and cuenta["rojo"] == 0) or (menu_n.count() == 1 and int(menu_n.inner_text()) == cuenta["rojo"]))
+        pag.click(".kpi-sem[data-sem=rojo]")
+        pag.wait_for_timeout(150)
+        filas = ev("[...document.querySelectorAll('#res tbody tr')].map(tr => tr.querySelector('.sem').className)")
+        check("Pulsar «Vencidos» filtra solo los rojos", len(filas) == cuenta["rojo"] and all("sem-rojo" in f for f in filas), filas[:3])
+        pag.click(".kpi-sem[data-sem=rojo]")
+        pag.wait_for_timeout(150)
+        check("Pulsarlo otra vez quita el filtro", pag.locator("#res tbody tr").count() > cuenta["rojo"] and pag.input_value("#f-sem") == "")
+        foto("20_semaforo")
         pag.click("a[data-ruta=nuevo]")
         pag.wait_for_selector("#f-nuevo")
         check("Dependencia fijada a la del usuario", pag.locator("#dep").is_disabled() and pag.locator("#dep").input_value() == "CARGA")
@@ -169,6 +199,7 @@ def main():
         pag.click(".modal footer .btn-primario")
         pag.wait_for_selector(".detalle")
         check("El detalle muestra la otra dependencia con enlace a su caso", pag.locator(".otras-dep a").count() >= 1)
+        check("Detalle: semáforo del plazo y sin correos para una división", "Día 0 de 5" in pag.inner_text(".sem-caso") and "Correos (" not in pag.inner_text("#contenido"))
         foto("05_detalle_caso", completa=True)
         hl = doc_por("HLCUBO1234567", "DOA")
         abrir("carlos.carga", f"caso/{hl['CasoId']}")
@@ -249,12 +280,16 @@ def main():
         deps = ev("[...document.querySelectorAll('#res tbody tr a')].map(a => Datos.lookup('BQ_Casos', c => c.Title === a.textContent.trim()).DependenciaCodigo)")
         check("La lista de una dependencia solo trae sus casos", deps and set(deps) == {"CARGA"}, set(deps))
         foto("07_bloqueos_dependencia")
-        abrir("carlos.carga", "trazabilidad/HLCUBO1234568")
-        check("Trazabilidad: no muestra documentos ajenos sin relación", "no tiene bloqueos" in pag.inner_text("#res-traza"))
+        abrir("carlos.carga", "bloqueos/HLCUBO1234568")
+        check("Búsqueda de una división: no muestra documentos ajenos sin relación", pag.locator("#res tbody tr").count() == 0 and pag.input_value("#f-texto") == "HLCUBO1234568")
+        abrir("carlos.carga", f"caso/{caso['ID']}")
+        fila = pag.locator("tr", has_text="HLCUBO1234567")
+        check("Detalle (en vez de Trazabilidad): el documento compartido muestra la otra división, su GIT y su estado",
+              "División de Operación Aduanera · GIT Importaciones" in fila.inner_text() and "Bloqueado" in fila.locator(".otras-dep").inner_text())
         abrir("carlos.carga", "trazabilidad/HLCUBO1234567")
-        check("Trazabilidad: documento compartido muestra ambas dependencias", pag.locator(".traza tbody tr").count() == 2)
+        check("La pantalla Trazabilidad ya no existe", "No tiene acceso" in pag.inner_text("#contenido"))
         abrir("consulta", "bloqueos")
-        check("Consulta ve casos de las tres divisiones, con su GIT interno", len({x.split(" · ")[0] for x in ev("[...document.querySelectorAll('#res tbody tr')].map(tr => tr.children[2].textContent)")}) == 3 and "GIT Importaciones" in pag.inner_text("#res"))
+        check("Consulta ve casos de las tres divisiones, con su GIT interno", len({x.split(" · ")[0] for x in ev("[...document.querySelectorAll('#res tbody tr')].map(tr => tr.children[3].textContent)")}) == 3 and "GIT Importaciones" in pag.inner_text("#res"))
 
         # ------------------------------------------------------------ desbloqueo coordinado
         print("Desbloqueo entre dependencias")
@@ -365,11 +400,20 @@ def main():
         # ------------------------------------------------------------ correos, consulta, admin
         print("Correos, consulta y administración")
         abrir("carlos.carga", "correos")
-        check("Bandeja: la dependencia ve los avisos de coordinación dirigidos a su buzón", pag.locator(".bandeja .tipo-coordinación").count() >= 1 and pag.locator(".cuerpo-correo table").count() >= 1)
+        check("Correos enviados: una división no tiene acceso", "No tiene acceso" in pag.inner_text("#contenido"))
+        abrir("paula.director", "correos")
+        check("Correos enviados: el Director tampoco", "No tiene acceso" in pag.inner_text("#contenido") and pag.locator(".menu a[data-ruta=correos]").count() == 0)
+        abrir("admin", "correos")
+        check("Correos enviados: solo el Administrador (ve los avisos de coordinación)", pag.locator(".bandeja .tipo-coordinación").count() >= 1 and pag.locator(".cuerpo-correo table").count() >= 1)
         foto("13_correos")
-        abrir("carlos.carga", "trazabilidad/MSCU7845120")
-        check("Trazabilidad del BL con 3 divisiones, ya sin bloqueo vigente", pag.locator(".traza tbody tr").count() == 3 and "Sin bloqueo vigente" in pag.inner_text(".traza-estado"))
-        foto("14_trazabilidad", completa=True)
+        abrir("admin", f"caso/{caso['ID']}")
+        check("El Administrador ve los correos dentro del caso", "Correos (" in pag.inner_text("#contenido"))
+        abrir("consulta")
+        pag.fill("#buscar-bl", "MSCU7845120")
+        pag.press("#buscar-bl", "Enter")
+        pag.wait_for_timeout(350)
+        check("La búsqueda de arriba muestra el BL en las 3 divisiones (antes en Trazabilidad)", pag.locator("#res tbody tr").count() == 3 and "documento(s)" in pag.inner_text("#res"), pag.locator("#res tbody tr").count())
+        foto("14_busqueda_bl", completa=True)
         abrir("consulta", "bloqueos")
         pag.fill("#f-texto", "HLCUBO")
         pag.wait_for_timeout(350)
@@ -380,9 +424,7 @@ def main():
         pag.fill("#f-texto", "")
         pag.wait_for_timeout(350)
         foto("15_bloqueos_consulta")
-        with pag.expect_download() as dl:
-            pag.click("#exportar")
-        check("Exporta CSV", dl.value.suggested_filename.endswith(".csv"))
+        check("Sin botón de exportar (por ahora no se necesita)", pag.locator("#exportar").count() == 0)
         check("Consulta no ve acciones en el detalle", (abrir("consulta", f"caso/{caso['ID']}") or True) and pag.locator("[data-acc]").count() == 0)
         abrir("carlos.carga", "admin")
         check("Una división no entra a Administración", "No tiene acceso" in pag.inner_text("#contenido"))
@@ -417,7 +459,7 @@ def main():
         print("Móvil")
         movil = nav.new_context(viewport={"width": 390, "height": 844}, locale="es-CO", is_mobile=True)
         pm = movil.new_page()
-        pm.goto(f"{URL}?usuario=carlos.carga#/inicio")
+        pm.goto(f"{URL}?usuario=carlos.carga#/bloqueos")
         pm.wait_for_selector(".kpis")
         pm.screenshot(path=str(CAPT / "17_movil.png"))
         check("En móvil el menú se oculta y aparece el botón", pm.locator("#abrir-menu").is_visible())

@@ -1,5 +1,5 @@
 // =====================================================================================================================
-// Bloqueos DSA Cartagena v2.2 — objeto App
+// Bloqueos DSA Cartagena v2.3 — objeto App (v2.3: semáforo de 5 días hábiles; menos pantallas)
 // Pegar en: Árbol → App → propiedad Formulas (fórmulas con nombre) y OnStart.
 // Requisitos: Configuración → Actualizaciones → activar «Fórmulas con nombre» (GA) y «Funciones definidas por el usuario».
 // Conectores: SharePoint (BQ_*) y los flujos de 03_Flujos.md. Todos ESTÁNDAR.
@@ -30,6 +30,9 @@ nfPrefijo = Coalesce(LookUp(nfParametros, Title = "PrefijoRadicado").Valor, "DSA
 nfDigitos = Value(Coalesce(LookUp(nfParametros, Title = "DigitosConsecutivo").Valor, "6"));
 nfMaxLote = Value(Coalesce(LookUp(nfParametros, Title = "MaxFilasCargaMasiva").Valor, "200"));
 nfDiasAlerta = Value(Coalesce(LookUp(nfParametros, Title = "DiasAlertaDesbloqueoTemporal").Valor, "2"));
+// v2.3 — semáforo: plazo de resolución en días hábiles y festivos (AAAA-MM-DD separados por «;», los mantiene el Admin)
+nfPlazoDias = Value(Coalesce(LookUp(nfParametros, Title = "PlazoDiasHabiles").Valor, "5"));
+nfFestivos = Filter(ForAll(Split(LookUp(nfParametros, Title = "Festivos").Valor, ";"), {Fecha: Trim(Value)}), !IsBlank(Fecha));
 
 // Catálogos pequeños (< 500 filas; se leen completos)
 nfDepositosActivos = SortByColumns(Filter(BQ_Depositos, Activo = true), "Title");
@@ -99,6 +102,32 @@ fnEstadoEfectivo(estado: Text, hasta: Date, espera: Boolean): Text =
        estado = "Desbloqueado" && espera, "En espera",
        estado);
 
+// ----------------------------------------------------------------------------------------------- Semáforo (v2.3)
+// Plazo: nfPlazoDias (5) días HÁBILES desde el registro (lunes a viernes, sin festivos de nfFestivos). Solo casos Vigentes.
+// verde: días 0 a 3 · amarillo: días 4 y 5 (5 = «Vence hoy») · rojo: día 6 en adelante (vencido). Equivale a Reglas.semaforo.
+fnEsHabil(f: Date): Boolean = Weekday(f, StartOfWeek.Monday) <= 5 && !(Text(f, "yyyy-mm-dd") in nfFestivos.Fecha);
+// Días hábiles DESPUÉS de «desde» y hasta «hasta» inclusive (el día del registro no cuenta). Reglas.diasHabiles
+fnDiasHabiles(desde: Date, hasta: Date): Number =
+    CountRows(Filter(ForAll(Sequence(Max(1, DateDiff(desde, hasta, TimeUnit.Days)), 1), DateAdd(desde, Value, TimeUnit.Days)),
+        Value <= hasta && fnEsHabil(Value)));
+fnColorSemaforo(n: Number): Text = If(n > nfPlazoDias, "rojo", n >= nfPlazoDias - 1, "amarillo", "verde");
+fnTextoSemaforo(n: Number): Text = If(n > nfPlazoDias, "Vencido · día " & n, n = nfPlazoDias, "Vence hoy", "Día " & n & " de " & nfPlazoDias);
+nfColorSemaforo = Table(
+    {Color: "verde", Punto: ColorValue("#13a10e"), Texto: ColorValue("#107c10"), Nombre: "En tiempo"},
+    {Color: "amarillo", Punto: ColorValue("#f2b200"), Texto: ColorValue("#b57900"), Nombre: "Por vencer"},
+    {Color: "rojo", Punto: ColorValue("#d13438"), Texto: ColorValue("#c50f1f"), Nombre: "Vencido"}
+);
+// Para FILTRAR y CONTAR sin perder la delegación (CountRows/Filter con fnDiasHabiles por fila no delegan) se usa una FECHA DE CORTE:
+// el m-ésimo día hábil hacia atrás contando hoy (si es hábil). Un caso registrado ANTES de esa fecha lleva m o más días hábiles.
+//   rojo      ⇔ FechaRegistro < fnCorteHabil(nfPlazoDias + 1)
+//   amarillo  ⇔ FechaRegistro < fnCorteHabil(nfPlazoDias - 1) && FechaRegistro >= fnCorteHabil(nfPlazoDias + 1)
+//   verde     ⇔ FechaRegistro >= fnCorteHabil(nfPlazoDias - 1)
+// (Reglas.corteHabil; la prueba automática comprueba que clasifica igual que el conteo, también con festivos.)
+fnCorteHabil(m: Number): DateTime =
+    DateTimeValue(Text(Index(Filter(ForAll(Sequence(40, 0), DateAdd(Today(), -Value, TimeUnit.Days)), fnEsHabil(Value)), m).Value, "yyyy-mm-dd"));
+nfCorteRojo = fnCorteHabil(nfPlazoDias + 1);
+nfCorteAmarillo = fnCorteHabil(nfPlazoDias - 1);
+
 // ----------------------------------------------------------------------------------------------- Patrón COINCIDENCIAS
 // «Mismo documento» = mismo BL o mismo FMM, comparando EXACTAMENTE lo digitado (SharePoint no distingue mayúsculas).
 // Se escribe en línea (una UDF no puede devolver una consulta delegable). Siempre con esta forma:
@@ -111,12 +140,12 @@ fnEstadoEfectivo(estado: Text, hasta: Date, espera: Boolean): Text =
 
 // ----------------------------------------------------------------------------------------------- App.OnStart / StartScreen
 // Casi todo vive en Formulas. App.StartScreen:
-//   If(IsBlank(nfUsuario), scrSinAcceso, !IsBlank(Param("caso")), scrCaso, scrInicio)
+//   If(IsBlank(nfUsuario), scrSinAcceso, !IsBlank(Param("caso")), scrCaso, scrBloqueos)   // v2.3: ya no hay scrInicio
 
 // ----------------------------------------------------------------------------------------------- Ajustes de la app
 // Configuración → General:
 //   • Límite de filas de datos: 2000 (máximo). Las consultas de la app son delegables; el límite solo afecta a los
-//     indicadores del tablero de Admin/Consulta (ver 02_Pantallas.fx, «⚠ límite 2000»).
+//     indicadores (recuadros) de scrBloqueos para Admin/Director/Consulta (ver 02_Pantallas.fx, «⚠ límite 2000»).
 //   • Controles modernos activados, tema personalizado con nfColorMarca.
 // Seguridad: la visibilidad por dependencia la aplica la APP. Quien tenga permiso de lectura en la lista podría abrirla
 // en SharePoint. Ver docs/GUIA_MIGRACION_POWER_APPS.md, Fase 1 (listas ocultas, fase de endurecimiento).

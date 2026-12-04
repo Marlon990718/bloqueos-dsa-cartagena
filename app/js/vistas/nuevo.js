@@ -241,7 +241,7 @@
             <p>${caso.CantidadDocumentos} documento(s) · ${esc(caso.DepositoNombre)}</p>
             <p>${caso.CorreoDestino ? `Se notificó a <b>${esc(caso.CorreoDestino)}</b> con copia a usted.` : "Quedó registrado sin enviar correo al lugar."}</p></div>
             ${enviados.length ? `<ul class="lista-simple">${enviados.map((c) => `<li>${ico("correo", 14)} <b>${esc(c.Tipo)}</b> · ${esc(c.Para)}</li>`).join("")}</ul>` : ""}`,
-          acciones: [{ texto: "Registrar otro", valor: "otro" }, ...(enviados.length ? [{ texto: "Ver correos", valor: "correo" }] : []), { texto: "Ver el caso", tipo: "primario", valor: "caso" }],
+          acciones: [{ texto: "Registrar otro", valor: "otro" }, ...(enviados.length && Reglas.puede("admin") ? [{ texto: "Ver correos", valor: "correo" }] : []), { texto: "Ver el caso", tipo: "primario", valor: "caso" }],
         }).then((r) => {
           if (r.valor === "caso") App.ir("caso/" + caso.ID);
           else if (r.valor === "correo") App.ir("correos/" + enviados[0].ID);

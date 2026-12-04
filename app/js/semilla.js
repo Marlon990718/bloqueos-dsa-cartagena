@@ -98,8 +98,9 @@
       hecho(2, IVAN, () => Reglas.registrarLote(Reglas.parsearTabla(
         "CodigoDeposito\tBL\tFMM\tImportador\tNIT\tObservacion\nSPRC\tZIMU3300111\t\tElectro Hogar SAS\t900333444\t\nSPRC\tZIMU3300112\t\tElectro Hogar SAS\t900333444\t\nCTCR\tZIMU3300113\t\tCalzado Caribe Ltda\t800222111\tSubfacturación\nD1045\tZIMU3300114\t\t\t\t"),
         { DependenciaCodigo: "DOA", Notificar: true, Observaciones: "Programa de control a subfacturación." }));
-      // Otro funcionario de la misma división (mismo rol, sin aprobaciones)
-      reg(1, "diana.carga@ejemplo.test", { DependenciaCodigo: "CARGA", DepositoCodigo: "PBAH", Observaciones: "Alerta del perfilamiento de riesgo.",
+      // Otro funcionario de la misma división (mismo rol, sin aprobaciones). Registrado hace 4 días HÁBILES: semáforo amarillo
+      let d4 = 1; while (Reglas.diasHabiles(Reglas.hoy(-d4)) < 4) d4++;
+      reg(d4, "diana.carga@ejemplo.test", { DependenciaCodigo: "CARGA", DepositoCodigo: "PBAH", Observaciones: "Alerta del perfilamiento de riesgo.",
         Documentos: [doc("CMDU9988776", "Distribuidora Turbaco SAS", "900777888"), doc("CMDU9988777", "Distribuidora Turbaco SAS", "900777888")] });
     },
   };
